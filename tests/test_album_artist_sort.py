@@ -128,3 +128,37 @@ def test_the_background_pass_learns_sort_names(
 	assert tagwright.fill_mb_sorts() == 0  # known now: not asked again
 	assert sort_items(tagwright.get_summary(lib)) == ['Sort artist differs']
 	assert tagwright.MB_SORTS_FILE.exists()
+
+
+def test_the_sort_endpoint_uses_the_known_name_first(
+	client: TestClient, monkeypatch: pytest.MonkeyPatch, known_sorts: dict[str, str]
+) -> None:
+	"""ADR 0117: a remembered name without a request, else one light lookup that is then remembered."""
+	asked: list[dict] = []
+
+	def fake(path: str, **params: str) -> dict:
+		asked.append(params)
+		return {'artist-credit': [{'name': 'An Other', 'artist': {'sort-name': 'Other, An'}}]}
+
+	monkeypatch.setattr(tagwright, 'musicbrainz', fake)
+	r = client.get('/api/musicbrainz/sort', params={'id': MB_ID.upper()})
+	assert r.json() == {'artist_sort': 'Other, An'}
+	assert asked == [{'inc': 'artist-credits'}]
+	assert known_sorts[MB_ID] == 'Other, An'
+	assert (
+		client.get('/api/musicbrainz/sort', params={'id': MB_ID}).json()['artist_sort']
+		== 'Other, An'
+	)
+	assert len(asked) == 1
+	assert client.get('/api/musicbrainz/sort', params={'id': 'nope'}).status_code == 400
+
+
+def test_the_sort_endpoint_answers_empty_for_an_unknown_release(
+	client: TestClient, monkeypatch: pytest.MonkeyPatch, known_sorts: dict[str, str]
+) -> None:
+	def gone(path: str, **params: str) -> dict:
+		raise tagwright.HTTPException(404, 'Not Found')
+
+	monkeypatch.setattr(tagwright, 'musicbrainz', gone)
+	assert client.get('/api/musicbrainz/sort', params={'id': MB_ID}).json() == {'artist_sort': ''}
+	assert known_sorts[MB_ID] == ''

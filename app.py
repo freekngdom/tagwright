@@ -701,9 +701,8 @@ def fill_mb_sorts(stop: threading.Event | None = None) -> int:
 	for mbid in todo:
 		if stop and stop.is_set():
 			break
-		try:  # only the artist credit: a much lighter request than mb_release()'s
-			r = musicbrainz(f'/release/{mbid}', inc='artist-credits')
-			remember_sort(mbid, mb_sort_names(r.get('artist-credit')))
+		try:
+			mb_sort_lookup(mbid)
 		except HTTPException as e:
 			if e.status_code not in (400, 404):
 				log.warning('MusicBrainz sort artists: stopped, %s', e.detail)
@@ -711,6 +710,15 @@ def fill_mb_sorts(stop: threading.Event | None = None) -> int:
 			remember_sort(mbid, '')
 		done += 1
 	return done
+
+
+def mb_sort_lookup(mbid: str) -> str:
+	"""The release's sort artist from MusicBrainz, remembered (ADR 0116). Only the artist credit is asked for: a much
+	lighter request than mb_release()'s, which matters when MusicBrainz is slow."""
+	r = musicbrainz(f'/release/{mbid}', inc='artist-credits')
+	sort = mb_sort_names(r.get('artist-credit'))
+	remember_sort(mbid, sort)
+	return sort
 
 
 def fresh_summary(album: Path) -> dict:
@@ -2545,6 +2553,23 @@ def musicbrainz_release(id: str, path: str = '') -> dict:
 		'files': len(flacs(safe(path))) if path else 0,
 		'import_titles': import_titles('musicbrainz'),
 	}
+
+
+@app.get('/api/musicbrainz/sort')
+def musicbrainz_sort(id: str) -> dict:
+	"""The release's sort artist for the tag editor (ADR 0117): the remembered one, else one light lookup. Read-only."""
+	mbid = id.lower()
+	if not UUID_RE.match(mbid):
+		raise HTTPException(400, 'not a MusicBrainz release ID')
+	if known := mb_sorts.get(mbid):
+		return {'artist_sort': known}
+	try:
+		return {'artist_sort': mb_sort_lookup(mbid)}
+	except HTTPException as e:
+		if e.status_code != 404:
+			raise
+		remember_sort(mbid, '')  # MusicBrainz does not know the release: no sort name, not an error
+		return {'artist_sort': ''}
 
 
 def year_mismatch(t0: Tags, rid: str, mb: dict) -> str:

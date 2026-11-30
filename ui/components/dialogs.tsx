@@ -14,11 +14,11 @@ import { CopyBtn, IdBadge, searchQuery } from '@/components/inspector'
 import { TrackTable } from '@/components/track-table'
 import { LibraryTab } from '@/components/library'
 
-type Shell = { open: boolean; onClose: () => void; title: React.ReactNode; wide?: string; err?: string; save?: () => void; saveLabel?: string; saveDisabled?: boolean; danger?: boolean; cancelLabel?: string; children: React.ReactNode; header?: React.ReactNode }
+type Shell = { open: boolean; onClose: () => void; title: React.ReactNode; wide?: string; err?: string; save?: () => void; saveLabel?: string; saveDisabled?: boolean; danger?: boolean; cancelLabel?: string; children: React.ReactNode; header?: React.ReactNode; dirty?: boolean }
 // True while a job runs; lets a dialog drop a stale 'a job is running' error once the job is over.
 export const JobRunning = createContext(false)
 
-export function Shell({ open, onClose, title, wide = 'sm:max-w-[40rem]', err, save, saveLabel = 'Save', saveDisabled, danger, cancelLabel = 'Cancel', children, header }: Shell) {
+export function Shell({ open, onClose, title, wide = 'sm:max-w-[40rem]', err, save, saveLabel = 'Save', saveDisabled, danger, cancelLabel = 'Cancel', children, header, dirty }: Shell) {
 	const running = useContext(JobRunning)
 	if (err === 'a job is running' && !running) err = ''
 	return (
@@ -31,8 +31,9 @@ export function Shell({ open, onClose, title, wide = 'sm:max-w-[40rem]', err, sa
 				<div className="mt-3">{children}</div>
 				{err && <p className="mt-2 text-sm text-rose-600">{err}</p>}
 				<DialogFooter className="mt-4">
+					{dirty && <span className="mr-auto self-center text-sm font-medium text-amber-600">Unsaved changes: Save keeps them, Cancel discards them.</span>}
 					<Button variant="outline" size="sm" onClick={onClose}>{cancelLabel}</Button>
-					{save && <Button size="sm" className={danger ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-slate-800 text-white hover:bg-slate-700'} disabled={saveDisabled} onClick={save}>{saveLabel}</Button>}
+					{save && <Button size="sm" className={`${danger ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-slate-800 text-white hover:bg-slate-700'} ${dirty ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`} disabled={saveDisabled} onClick={save}>{saveLabel}</Button>}
 				</DialogFooter>
 			</DialogContent>
 		</Dialog>
@@ -202,27 +203,38 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 }) {
 	const [d, setD] = useState<any>(null), [fields, setFields] = useState<Record<string, string>>({}), [tracks, setTracks] = useState<any[]>([]), [t, setT] = useState('album'), [err, setErr] = useState('')
 	const [mbSort, setMbSort] = useState('')  // the MusicBrainz sort name of the album artist (ADR 0112)
+	const [mbState, setMbState] = useState<'' | 'loading' | 'failed'>(''), [mbTry, setMbTry] = useState(0)
 	useEffect(() => {
 		if (!a) return
 		let live = true
-		setMbSort('')
+		setMbSort(''); setMbState('')
 		api('/api/tags?path=' + encodeURIComponent(a.path)).then(r => {
 			if (!live) return
 			setD(r); setFields({ ...r.fields }); setTracks(r.tracks.map((x: any) => ({ ...x }))); setErr('')
-			if (r.fields.MUSICBRAINZ_ALBUMID) api<{ artist_sort: string }>('/api/musicbrainz/release?id=' + encodeURIComponent(r.fields.MUSICBRAINZ_ALBUMID)).then(m => {
-				if (!live || !m.artist_sort) return
-				setMbSort(m.artist_sort)
-				setFields(f => f.ALBUMARTISTSORT?.trim() ? f : { ...f, ALBUMARTISTSORT: m.artist_sort })  // filled when empty, written on Save
-			}, () => {})
 		}, e => { toast.error(e.message); onClose() })
 		return () => { live = false }
 	}, [a?.path, reload])  // eslint-disable-line react-hooks/exhaustive-deps
+	const savedMbid = d?.fields?.MUSICBRAINZ_ALBUMID ?? ''
+	useEffect(() => {  // the sort name from the light, remembered lookup (ADR 0117); filled when empty, written on Save
+		if (!savedMbid) return
+		let live = true
+		setMbState('loading')
+		api<{ artist_sort: string }>('/api/musicbrainz/sort?id=' + encodeURIComponent(savedMbid)).then(m => {
+			if (!live) return
+			setMbState('')
+			if (!m.artist_sort) return
+			setMbSort(m.artist_sort)
+			setFields(f => f.ALBUMARTISTSORT?.trim() ? f : { ...f, ALBUMARTISTSORT: m.artist_sort })
+		}, () => { if (live) setMbState('failed') })
+		return () => { live = false }
+	}, [savedMbid, mbTry])
 	useEffect(() => { setT(tab) }, [tab, a?.path])
 	if (!a || !d) return null
+	const changed: Record<string, string> = {}, edited: any[] = []
+	Object.keys(fields).forEach(k => { if (fields[k].trim() !== (d.fields[k] ?? '')) changed[k] = fields[k] })
+	tracks.forEach(x => { const o = d.tracks.find((y: any) => y.file === x.file); if (o && KTRACK.some(([k]) => x[k] !== o[k])) edited.push(x) })
+	const dirty = Object.keys(changed).length > 0 || edited.length > 0  // the footer says so (ADR 0117)
 	const save = async () => {
-		const changed: Record<string, string> = {}, edited: any[] = []
-		Object.keys(fields).forEach(k => { if (fields[k].trim() !== d.fields[k]) changed[k] = fields[k] })
-		tracks.forEach(x => { const o = d.tracks.find((y: any) => y.file === x.file); if (o && KTRACK.some(([k]) => x[k] !== o[k])) edited.push(x) })
 		if (!Object.keys(changed).length && !edited.length) return onClose()
 		if (edited.some(x => !['title', 'disc', 'track'].every(k => String(x[k]).trim()))) return setErr('Title, disc and track must not be empty.')
 		// The dialog closes at once; the step circles of the inspector spin until the server answers (a format, catalog # or
@@ -237,7 +249,7 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 	const dval = (k: string) => d.discogs.find((r: any) => r.key === k)?.value ?? ''
 	const discogsTitle = dval('ALBUM_MASTER_TITLE') || dval('ALBUM_RELEASE_TITLE')
 	return (
-		<Shell open onClose={onClose} wide="sm:max-w-[72rem]" title="Tag editor" err={err} save={save}
+		<Shell open onClose={onClose} wide="sm:max-w-[72rem]" title="Tag editor" err={err} save={save} dirty={dirty}
 			header={
 				<Tabs value={t} onValueChange={setT} className="ml-auto mr-8">
 					<TabsList><TabsTrigger value="album">Album</TabsTrigger><TabsTrigger value="tracks">Tracks</TabsTrigger><TabsTrigger value="discogs">Discogs</TabsTrigger><TabsTrigger value="musicbrainz">MusicBrainz</TabsTrigger><TabsTrigger value="other">Other</TabsTrigger></TabsList>
@@ -259,6 +271,8 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 								<Input value={fields.ALBUMARTISTSORT ?? ''} onChange={e => setFields({ ...fields, ALBUMARTISTSORT: e.target.value })} />
 								{(() => {
 									const v = (fields.ALBUMARTISTSORT ?? '').trim()
+									if (!v && mbState === 'loading') return <Small>Looking up the sort name on MusicBrainz…</Small>
+									if (!v && mbState === 'failed') return <Warn>MusicBrainz did not answer. <button className="underline" onClick={() => setMbTry(n => n + 1)}>Try again</button> or type one.</Warn>
 									if (!v) return <Warn>No sort name. Choose a MusicBrainz release to fill it, or type one.</Warn>
 									if (mbSort && v !== mbSort) return <Warn>MusicBrainz: {mbSort}</Warn>
 									if (mbSort && !d.fields.ALBUMARTISTSORT) return <Small>Filled from MusicBrainz; saved with Save.</Small>

@@ -6,10 +6,12 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ### Changed
 
+- The tag editor fills an empty Sort Album Artist much faster and more reliably: it uses the sort name already looked up, or asks MusicBrainz only for the artist credit. While it waits it says so, and if MusicBrainz does not answer it offers Try again [0117].
 - The top bar fits a 1440 px window again: the library and pipeline status were pushed off the screen. The filters use smaller text, the folder switch names only the folder you are in, the search is an icon below 1800 px (click it or press ⌘K), and Settings and the playback Stop button moved to the right end of the bar [0115].
 
 ### Added
 
+- The tag editor's footer says "Unsaved changes" and rings the Save button while anything differs from the files, including a sort artist it filled in for you [0117].
 - Albums without a sort artist, or whose sort artist differs from their MusicBrainz release, now show a blue "No sort artist" or "Sort artist differs" item and are found with the Optional filter. Clicking it in the inspector opens the tag editor. The MusicBrainz sort names are looked up in the background, about one album per second the first time, and remembered [0116].
 - A new top-bar filter, "Optional", lists the Fixed albums that still have something optional open, such as missing lyrics. They stay Fixed and can still move; the filter only finds them [0114].
 - The tag editor has a "Sort Album Artist" field (ALBUMARTISTSORT) below the album artist. For an album with a MusicBrainz release it is filled with MusicBrainz's sort name ("Taylor, James") when empty, and applying a MusicBrainz release fills it too. An amber line warns when it is empty or differs from MusicBrainz [0112].

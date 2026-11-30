@@ -97,11 +97,12 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0109](0109-proposal-keeps-album-discs-together-and-matches-medley-parts.md) | The proposal keeps each album disc in one release section and matches medley parts by their full title | Accepted |
 | [0110](0110-medley-parts-import-with-the-medley-title.md) | Medley parts are imported with the medley's title, "Medley (Part)" | Accepted |
 | [0111](0111-sort-the-assignment-rows-by-their-numbers.md) | A button sorts the assignment rows by their disc and track numbers | Accepted |
-| [0112](0112-sort-album-artist-from-musicbrainz.md) | Sort Album Artist in the tag editor, filled from MusicBrainz, with an amber warning | Accepted |
+| [0112](0112-sort-album-artist-from-musicbrainz.md) | Sort Album Artist in the tag editor, filled from MusicBrainz, with an amber warning | Accepted (lookup: 0117) |
 | [0113](0113-build-the-deploy-image-with-kiri-forge.md) | Build the deploy image with Kiri Forge and check its CPU before it leaves the Mac | Accepted |
 | [0114](0114-optional-filter-in-the-top-bar.md) | An "Optional" filter in the top bar: Fixed albums with optional items open | Accepted |
 | [0115](0115-compact-top-bar.md) | A compact top bar that fits at 1440 px (13 px filters, search icon below 1800 px, Settings in the right zone) | Accepted |
-| [0116](0116-sort-artist-checked-on-every-scan.md) | Missing or different sort artists show up on every scan as optional items | Accepted |
+| [0116](0116-sort-artist-checked-on-every-scan.md) | Missing or different sort artists show up on every scan as optional items | Accepted (tag editor refresh: 0117) |
+| [0117](0117-sort-artist-lookup-and-unsaved-marker.md) | A light sort-artist lookup in the tag editor, and an unsaved-changes marker in its footer | Accepted |
 
 ## History: superseded ADRs
 
@@ -155,7 +156,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Move to ingest | 0011, 0091 |
 | Discogs search, track assignment, filled tags, re-assignment | 0053, 0089, 0100 (artists, credits, legacy tags), 0101 (disc and track from positions), 0102 (one track on several discs) |
 | MusicBrainz search, MusicBrainz tags | 0023, 0078, 0112, 0116 |
-| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0112 (Sort Album Artist) |
+| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0112 (Sort Album Artist), 0117 (sort lookup, unsaved marker) |
 | play button, track edit dialog, lyrics editing | 0015, 0021 (artist field, lrclib search) |
 | cover display, size warning, cover upload | 0016, 0090 |
 | cover delete | 0024, 0090 |
