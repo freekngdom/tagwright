@@ -70,7 +70,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0081](0081-subtitle-dividers-in-track-lists.md) | Disc subtitles are dividers in the track lists (Tag Editor first, then the import dialogs) | Accepted (in part: 0102, 0106) |
 | [0082](0082-in-your-library-box.md) | "In your library" box: other versions of the album's Discogs master (`/api/library/versions`) | Accepted |
 | [0083](0083-inspector-note-boxes-and-year-mismatch.md) | One style for the inspector's note boxes (types, symbols, buttons); a year mismatch Discogs/MusicBrainz stops the move | Accepted |
-| [0084](0084-locally-built-image-deployment.md) | Deploy a locally built amd64 image on the server (supersedes 0063) | Accepted |
+| [0084](0084-locally-built-image-deployment.md) | Deploy a locally built amd64 image on the server (supersedes 0063) | Accepted (build command superseded by 0113) |
 | [0086](0086-data-table-list-view.md) | A data table for the list view: no covers, alternating rows, resizable and sortable columns | Accepted (row shades and layout superseded by 0087) |
 | [0087](0087-table-contrast.md) | Higher-contrast, full-bleed table with a DR column and sticky header | Accepted (sticky position superseded by 0088) |
 | [0088](0088-header-stays-at-inset.md) | The table title row stays at its 24 px inset while scrolling | Accepted |
@@ -98,6 +98,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0110](0110-medley-parts-import-with-the-medley-title.md) | Medley parts are imported with the medley's title, "Medley (Part)" | Accepted |
 | [0111](0111-sort-the-assignment-rows-by-their-numbers.md) | A button sorts the assignment rows by their disc and track numbers | Accepted |
 | [0112](0112-sort-album-artist-from-musicbrainz.md) | Sort Album Artist in the tag editor, filled from MusicBrainz, with an amber warning | Accepted |
+| [0113](0113-build-the-deploy-image-with-kiri-forge.md) | Build the deploy image with Kiri Forge and check its CPU before it leaves the Mac | Accepted |
 
 ## History: superseded ADRs
 
@@ -165,4 +166,4 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | layout, colours, widths, dialogs, UI styling | 0030 (colours, cards, dialogs), 0031 (top bar), 0094 (clear buttons, no ⌘K hint), 0095 (view toggle pill, top bar order), 0086 (list table), 0087 (table contrast), 0088 (sticky title row) |
 | how to test | 0018 |
 | commits, pushing, tags (no branches), release notes, commit descriptions, making a release, README and screenshots | 0020, 0069, 0070, 0071 |
-| Docker image build, publishing and the server's stack | 0084, 0003 |
+| Docker image build, publishing and the server's stack | 0084, 0113, 0003 |
