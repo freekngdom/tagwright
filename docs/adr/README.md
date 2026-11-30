@@ -97,6 +97,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0109](0109-proposal-keeps-album-discs-together-and-matches-medley-parts.md) | The proposal keeps each album disc in one release section and matches medley parts by their full title | Accepted |
 | [0110](0110-medley-parts-import-with-the-medley-title.md) | Medley parts are imported with the medley's title, "Medley (Part)" | Accepted |
 | [0111](0111-sort-the-assignment-rows-by-their-numbers.md) | A button sorts the assignment rows by their disc and track numbers | Accepted |
+| [0112](0112-sort-album-artist-from-musicbrainz.md) | Sort Album Artist in the tag editor, filled from MusicBrainz, with an amber warning | Accepted |
 
 ## History: superseded ADRs
 
@@ -149,8 +150,8 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | file names, `rename_files`, `clean()` | 0010 |
 | Move to ingest | 0011, 0091 |
 | Discogs search, track assignment, filled tags, re-assignment | 0053, 0089, 0100 (artists, credits, legacy tags), 0101 (disc and track from positions), 0102 (one track on several discs) |
-| MusicBrainz search, MusicBrainz tags | 0023, 0078 |
-| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format) |
+| MusicBrainz search, MusicBrainz tags | 0023, 0078, 0112 |
+| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0112 (Sort Album Artist) |
 | play button, track edit dialog, lyrics editing | 0015, 0021 (artist field, lrclib search) |
 | cover display, size warning, cover upload | 0016, 0090 |
 | cover delete | 0024, 0090 |

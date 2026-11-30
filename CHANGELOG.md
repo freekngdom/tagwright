@@ -4,6 +4,10 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ## Unreleased
 
+### Added
+
+- The tag editor has a "Sort Album Artist" field (ALBUMARTISTSORT) below the album artist. For an album with a MusicBrainz release it is filled with MusicBrainz's sort name ("Taylor, James") when empty, and applying a MusicBrainz release fills it too. An amber line warns when it is empty or differs from MusicBrainz [0112].
+
 ## 0.8.0 (2026-11-23)
 
 ### Changed

@@ -40,6 +40,7 @@ export function Shell({ open, onClose, title, wide = 'sm:max-w-[40rem]', err, sa
 }
 
 const Small = ({ children }: { children: React.ReactNode }) => <p className="text-[11px] leading-snug text-slate-500">{children}</p>
+const Warn = ({ children }: { children: React.ReactNode }) => <p className="text-[11px] leading-snug font-medium text-amber-600">{children}</p>
 const Field = ({ label, help, children }: { label: string; help?: string; children: React.ReactNode }) => (
 	<div className="space-y-1">
 		<div className="text-sm font-medium">{label}</div>
@@ -200,9 +201,21 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 	openLyrics: (path: string, file: string) => void; openDiscogs: () => void; openMb: () => void
 }) {
 	const [d, setD] = useState<any>(null), [fields, setFields] = useState<Record<string, string>>({}), [tracks, setTracks] = useState<any[]>([]), [t, setT] = useState('album'), [err, setErr] = useState('')
+	const [mbSort, setMbSort] = useState('')  // the MusicBrainz sort name of the album artist (ADR 0112)
 	useEffect(() => {
 		if (!a) return
-		api('/api/tags?path=' + encodeURIComponent(a.path)).then(r => { setD(r); setFields({ ...r.fields }); setTracks(r.tracks.map((x: any) => ({ ...x }))); setErr('') }, e => { toast.error(e.message); onClose() })
+		let live = true
+		setMbSort('')
+		api('/api/tags?path=' + encodeURIComponent(a.path)).then(r => {
+			if (!live) return
+			setD(r); setFields({ ...r.fields }); setTracks(r.tracks.map((x: any) => ({ ...x }))); setErr('')
+			if (r.fields.MUSICBRAINZ_ALBUMID) api<{ artist_sort: string }>('/api/musicbrainz/release?id=' + encodeURIComponent(r.fields.MUSICBRAINZ_ALBUMID)).then(m => {
+				if (!live || !m.artist_sort) return
+				setMbSort(m.artist_sort)
+				setFields(f => f.ALBUMARTISTSORT?.trim() ? f : { ...f, ALBUMARTISTSORT: m.artist_sort })  // filled when empty, written on Save
+			}, () => {})
+		}, e => { toast.error(e.message); onClose() })
+		return () => { live = false }
 	}, [a?.path, reload])  // eslint-disable-line react-hooks/exhaustive-deps
 	useEffect(() => { setT(tab) }, [tab, a?.path])
 	if (!a || !d) return null
@@ -242,6 +255,17 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 								<Input value={fields.ALBUM_TITLE_OVERRIDE ?? ''} onChange={e => setFields({ ...fields, ALBUM_TITLE_OVERRIDE: e.target.value })} />
 								{d.discogs_id && discogsTitle && <Small>ALBUM TITLE: {discogsTitle}</Small>}
 							</Field>
+							<Field label="Sort Album Artist">
+								<Input value={fields.ALBUMARTISTSORT ?? ''} onChange={e => setFields({ ...fields, ALBUMARTISTSORT: e.target.value })} />
+								{(() => {
+									const v = (fields.ALBUMARTISTSORT ?? '').trim()
+									if (!v) return <Warn>No sort name. Choose a MusicBrainz release to fill it, or type one.</Warn>
+									if (mbSort && v !== mbSort) return <Warn>MusicBrainz: {mbSort}</Warn>
+									if (mbSort && !d.fields.ALBUMARTISTSORT) return <Small>Filled from MusicBrainz; saved with Save.</Small>
+									return null
+								})()}
+							</Field>
+							<div />
 							<Field label="Album Format" help="For example CD, SACD, Vinyl. Filled from Discogs when a release is assigned; type over it to change it. Empty means CD.">
 								<Input value={fields.ALBUM_FORMAT ?? ''} onChange={e => setFields({ ...fields, ALBUM_FORMAT: e.target.value })} />
 							</Field>

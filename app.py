@@ -2283,6 +2283,14 @@ def mb_names(credit: list[dict] | None) -> str:
 	return ''.join(c.get('name', '') + c.get('joinphrase', '') for c in credit or [])
 
 
+def mb_sort_names(credit: list[dict] | None) -> str:
+	"""The artist credit with each artist's sort name and the credit's join phrases (ADR 0112)."""
+	return ''.join(
+		((c.get('artist') or {}).get('sort-name') or c.get('name', '')) + c.get('joinphrase', '')
+		for c in credit or []
+	)
+
+
 def mb_unique(items: Iterable[str | None]) -> str:
 	return ', '.join(dict.fromkeys(x for x in items if x))
 
@@ -2414,6 +2422,7 @@ def mb_release(mbid: str) -> dict:
 		'artist': mb_names(r.get('artist-credit')),
 		'name': r.get('title', ''),
 		'artists': people(r.get('artist-credit')),
+		'artist_sort': mb_sort_names(r.get('artist-credit')),
 		'asin': r.get('asin') or '',
 		'status': r.get('status') or '',
 		'disambiguation': r.get('disambiguation') or '',
@@ -2551,6 +2560,7 @@ def musicbrainz_apply(body: dict) -> dict:
 		'MUSICBRAINZ_ALBUMSTATUS': rel['status'],
 		'MUSICBRAINZ_ALBUMTYPE': rel['types'],
 		'MUSICBRAINZ_ALBUM_DISAMBIGUATION': rel['disambiguation'],
+		'ALBUMARTISTSORT': rel.get('artist_sort', ''),  # ADR 0112
 	}
 	filled: dict[str, int] = {}
 	log, per_file, renumbered = [], 0, 0
@@ -2658,6 +2668,7 @@ ALBUM_FIELDS = {
 	'ALBUM_EDITION': (),
 	'CATALOGNUMBER_OVERRIDE': CATALOG_KEYS,
 	'MUSICBRAINZ_ALBUMID': ('MUSICBRAINZ ALBUM ID',),
+	'ALBUMARTISTSORT': (),  # user-owned, filled from MusicBrainz when empty (ADR 0112)
 }
 OVERRIDES = {
 	'ALBUM_ARTIST_OVERRIDE': 'ALBUMARTIST',
