@@ -433,14 +433,14 @@ export function Inspector(p: Props) {
 
 			{([[false, 'Missing', 'error'], [true, 'Optional', 'info']] as const).map(([opt, title, tone]) => {
 				const items = (a.missing ?? []).filter(m => !!m.optional === opt)
-				const holdsRun = opt ? !(a.missing ?? []).some(m => !m.optional) : true  // Run fixes sits on the first of the two boxes
+				const holdsRun = opt ? !(a.missing ?? []).some(m => !m.optional) && items.some(m => !m.action) : true  // Run fixes sits on the first of the two boxes; the pipeline does not fix tag editor items (ADR 0116)
 				return !!items.length && (
 					<NoteBox key={title} tone={tone} label={title}
 						action={holdsRun && <Button size="xs" variant="outline" disabled={a.status === 'needs' || job.state === 'running'} title="Run the pipeline for the missing data" onClick={() => p.run()}>Run fixes</Button>}>
 						{items.map(m => (
 							<div key={m.step}>
-								<button className="w-full text-left hover:underline" title="Mark these tracks in the track list" onClick={() => { setStep(a.steps.findIndex(s => s.name === m.step)); setTracksOpen(true) }}>
-									<span className="font-medium">{m.label}</span> on {m.count === m.of ? `all ${m.of} tracks` : `${m.count} of ${m.of} tracks`}
+								<button className="w-full text-left hover:underline" title={m.action ? 'Open the tag editor' : 'Mark these tracks in the track list'} onClick={() => { if (m.action) return p.openEditor('album'); setStep(a.steps.findIndex(s => s.name === m.step)); setTracksOpen(true) }}>
+									<span className="font-medium">{m.label}</span> on {m.count === m.of ? `all ${m.of} tracks` : `${m.count} of ${m.of} tracks`}{m.note && <span className="block text-xs">{m.note}</span>}
 								</button>
 							</div>
 						))}

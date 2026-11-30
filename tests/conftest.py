@@ -35,6 +35,7 @@ MakeMp3 = Callable[..., Path]
 COMPLETE: dict[str, str] = {
 	'ARTIST': 'Test Artist',
 	'ALBUMARTIST': 'Test Artist',
+	'ALBUMARTISTSORT': 'Artist, Test',
 	'ALBUM': 'Test Album',
 	'DATE': '2020',
 	'ALBUM_FORMAT': 'CD',

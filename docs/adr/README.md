@@ -101,6 +101,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0113](0113-build-the-deploy-image-with-kiri-forge.md) | Build the deploy image with Kiri Forge and check its CPU before it leaves the Mac | Accepted |
 | [0114](0114-optional-filter-in-the-top-bar.md) | An "Optional" filter in the top bar: Fixed albums with optional items open | Accepted |
 | [0115](0115-compact-top-bar.md) | A compact top bar that fits at 1440 px (13 px filters, search icon below 1800 px, Settings in the right zone) | Accepted |
+| [0116](0116-sort-artist-checked-on-every-scan.md) | Missing or different sort artists show up on every scan as optional items | Accepted |
 
 ## History: superseded ADRs
 
@@ -146,14 +147,14 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | status names, the Missing box, the missing badges on cards | 0054 |
 | track rows and the badges on them (channels) | 0040, 0015 |
 | frontend stack, `ui/`, building `static/ui/` | 0029 |
-| statuses, steps, lyrics rules, optional lyrics, scan cache, what is missing | 0054 |
+| statuses, steps, lyrics rules, optional lyrics, scan cache, what is missing | 0054, 0116 (sort artist items) |
 | paths, endpoints, secrets, access | 0007 |
 | jobs, queue, log, endpoints that write | 0008 |
 | settings dialog, API keys, config overlay | 0009, 0044 (no lrclib key), 0045 (folders read-only) |
 | file names, `rename_files`, `clean()` | 0010 |
 | Move to ingest | 0011, 0091 |
 | Discogs search, track assignment, filled tags, re-assignment | 0053, 0089, 0100 (artists, credits, legacy tags), 0101 (disc and track from positions), 0102 (one track on several discs) |
-| MusicBrainz search, MusicBrainz tags | 0023, 0078, 0112 |
+| MusicBrainz search, MusicBrainz tags | 0023, 0078, 0112, 0116 |
 | tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0112 (Sort Album Artist) |
 | play button, track edit dialog, lyrics editing | 0015, 0021 (artist field, lrclib search) |
 | cover display, size warning, cover upload | 0016, 0090 |

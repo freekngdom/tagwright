@@ -47,7 +47,7 @@ export type Album = {
 	missing?: Missing[]
 	status: 'needs' | 'ready' | 'fixed'
 }
-export type Missing = { step: string; label: string; count: number; of: number; tracks: string[]; optional?: boolean }
+export type Missing = { step: string; label: string; count: number; of: number; tracks: string[]; optional?: boolean; action?: 'album'; note?: string }  // action: fixed in the tag editor, not by a step (ADR 0116)
 export type Job = { state: string; path: string | null; queue: string[]; step?: string }
 export type LogLine = { t: string; k: string; m: string }
 

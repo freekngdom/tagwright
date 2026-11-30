@@ -10,6 +10,7 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ### Added
 
+- Albums without a sort artist, or whose sort artist differs from their MusicBrainz release, now show a blue "No sort artist" or "Sort artist differs" item and are found with the Optional filter. Clicking it in the inspector opens the tag editor. The MusicBrainz sort names are looked up in the background, about one album per second the first time, and remembered [0116].
 - A new top-bar filter, "Optional", lists the Fixed albums that still have something optional open, such as missing lyrics. They stay Fixed and can still move; the filter only finds them [0114].
 - The tag editor has a "Sort Album Artist" field (ALBUMARTISTSORT) below the album artist. For an album with a MusicBrainz release it is filled with MusicBrainz's sort name ("Taylor, James") when empty, and applying a MusicBrainz release fills it too. An amber line warns when it is empty or differs from MusicBrainz [0112].
 

@@ -382,6 +382,9 @@ def summarize(album: Path) -> dict:
 			'mM'
 		),  # the Discogs master release (ADR 0082)
 		'mbid': mid,
+		'artist_sort': tag(
+			t0, 'ALBUMARTISTSORT'
+		),  # compared with MusicBrainz when served (ADR 0116)
 		'tracks': len(files),
 		'edition': ' · '.join(x for x in (tag(t0, 'VERSION'), tag(t0, 'CATALOGNUMBER')) if x),
 		'mtime': max(f.stat().st_mtime for f in files),
@@ -439,9 +442,26 @@ def summarize(album: Path) -> dict:
 	out['missing'] = (
 		missing_steps(out['files'], out['steps']) if did else []
 	)  # a release comes first (ADR 0039)
+	if did and (
+		bad := [f for f, t in zip(out['files'], tags, strict=True) if not tag(t, 'ALBUMARTISTSORT')]
+	):
+		out['missing'].append(sort_item('No sort artist', bad, n))
 	out['issues'] = album_issues(out, tags, small_cover)
 	out['status'] = status(out)
 	return out
+
+
+def sort_item(label: str, bad: list[dict], n: int) -> dict:
+	"""An optional item about the sort artist (ADR 0116); `action` sends the UI to the tag editor, not to a step."""
+	return {
+		'step': label,
+		'label': label,
+		'optional': True,
+		'action': 'album',
+		'count': len(bad),
+		'of': n,
+		'tracks': [f['title'] or f['file'] for f in bad[:12]],
+	}
 
 
 def count_text(n: int, total: int, what: str) -> str:
@@ -570,7 +590,7 @@ cache: dict[str, tuple[str, dict]] = {}
 
 
 SUMMARY_VERSION = (
-	5  # bump it when summarize() returns something else: stored summaries are then read again
+	6  # bump it when summarize() returns something else: stored summaries are then read again
 )
 summaries = SummaryStore(DATA / 'summaries.db')
 
@@ -598,6 +618,21 @@ def album_signature(album: Path, fresh: bool = False, sigs: dict | None = None) 
 
 
 def get_summary(album: Path, fresh: bool = False, sigs: dict | None = None) -> dict:
+	"""The stored summary with the MusicBrainz sort artist check added (ADR 0116)."""
+	return sort_check(stored_summary(album, fresh, sigs))
+
+
+def sort_check(s: dict) -> dict:
+	"""Adds "Sort artist differs" when the album's sort artist is not its MusicBrainz release's (ADR 0116). The
+	stored summary is not changed: the known sort names change without the album's files."""
+	mb = mb_sorts.get((s.get('mbid') or '').lower())
+	if not (mb and s.get('discogs') and s.get('artist_sort') and s['artist_sort'] != mb):
+		return s
+	item = sort_item('Sort artist differs', s['files'], len(s['files']))
+	return {**s, 'missing': [*s['missing'], {**item, 'note': f'MusicBrainz: {mb}'}]}
+
+
+def stored_summary(album: Path, fresh: bool = False, sigs: dict | None = None) -> dict:
 	"""summarize(), remembered in memory and in SQLite by the album's signature: reading the tags of a whole library
 	takes minutes on a network volume (ADR 0067)."""
 	key, sig = str(album), album_signature(album, fresh, sigs)
@@ -644,9 +679,38 @@ def prefill_summaries(stop: threading.Event, interval: float = 60.0) -> None:
 	while not stop.wait(wait):
 		try:
 			prefill_once(stop)
+			fill_mb_sorts(stop)
 		except Exception:  # the thread must survive anything
 			log.exception('summaries: a pass failed')
 		wait = interval
+
+
+def fill_mb_sorts(stop: threading.Event | None = None) -> int:
+	"""Look up the MusicBrainz sort artist of the library albums whose release is not known yet, one at a time through
+	the rate-limited client (ADR 0116). A release MusicBrainz does not know is stored as ''; when MusicBrainz cannot be
+	reached the pass ends and the next one retries. Returns how many were looked up."""
+	todo = []
+	for rel in sorted(library_signatures() or {}):
+		row = summaries.get(str(INGEST / rel if rel else INGEST))
+		mbid = (row[1].get('mbid') or '').lower() if row else ''
+		if UUID_RE.match(mbid) and mbid not in mb_sorts and mbid not in todo:
+			todo.append(mbid)
+	if todo:
+		log.info('MusicBrainz sort artists: looking up %d releases', len(todo))
+	done = 0
+	for mbid in todo:
+		if stop and stop.is_set():
+			break
+		try:  # only the artist credit: a much lighter request than mb_release()'s
+			r = musicbrainz(f'/release/{mbid}', inc='artist-credits')
+			remember_sort(mbid, mb_sort_names(r.get('artist-credit')))
+		except HTTPException as e:
+			if e.status_code not in (400, 404):
+				log.warning('MusicBrainz sort artists: stopped, %s', e.detail)
+				break
+			remember_sort(mbid, '')
+		done += 1
+	return done
 
 
 def fresh_summary(album: Path) -> dict:
@@ -689,6 +753,7 @@ def unreadable_summary(a: Path, error: str) -> dict:
 		'edition': '',
 		'discogs': '',
 		'mbid': '',
+		'artist_sort': '',
 		'dr': '',
 		'mtime': 0,
 		'tracks': 0,
@@ -2253,6 +2318,32 @@ def set_track(body: dict) -> dict:
 # MusicBrainz allows one request a second and wants a User-Agent naming the application; it answers 503 when the
 # limit is exceeded. Requests go through one lock, at least 1.1 s apart; a 503 is retried 3 times after 5 s.
 mb_releases: dict[str, dict] = {}  # parsed releases, for the life of the process
+MB_SORTS_FILE = (
+	DATA / 'mb-sort-names.json'
+)  # release ID -> its sort artist, kept across restarts (ADR 0116)
+mb_sorts_lock = threading.Lock()
+
+
+def load_mb_sorts() -> dict[str, str]:
+	try:
+		return json.loads(MB_SORTS_FILE.read_text())
+	except OSError, ValueError:
+		return {}
+
+
+mb_sorts: dict[str, str] = load_mb_sorts()
+
+
+def remember_sort(mbid: str, sort: str) -> None:
+	with mb_sorts_lock:
+		if mb_sorts.get(mbid) == sort:
+			return
+		mb_sorts[mbid] = sort
+		tmp = MB_SORTS_FILE.with_suffix('.tmp')
+		tmp.write_text(json.dumps(mb_sorts, ensure_ascii=False, sort_keys=True))
+		tmp.replace(MB_SORTS_FILE)
+
+
 UUID_RE = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
 # Written by "Apply" for a chosen release; replaced on every apply. MUSICBRAINZ_ARTISTID and MUSICBRAINZ_ARTIST_URL are
 # per file and only touched when the file's title matches exactly one track of the release (see mb_apply).
@@ -2442,6 +2533,7 @@ def mb_release(mbid: str) -> dict:
 		],
 	}
 	mb_releases[mbid] = out
+	remember_sort(mbid.lower(), out['artist_sort'])
 	return out
 
 
