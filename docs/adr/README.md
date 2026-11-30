@@ -27,7 +27,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0028](0028-replaygain-skip-needs-album-gain.md) | rsgain skips an album only when it already has album gain | Accepted |
 | [0029](0029-nextjs-frontend-static-export.md) | Frontend in Next.js with shadcn/ui, built to a committed static export | Accepted |
 | [0030](0030-ui-layout-and-design-system-v2.md) | UI layout and design system v2 (shadcn/ui; its sidebar replaced by 0031) | Accepted |
-| [0031](0031-top-bar-again.md) | Top bar again, no sidebar, no Artists list | Accepted (board padding superseded by 0087) |
+| [0031](0031-top-bar-again.md) | Top bar again, no sidebar, no Artists list | Accepted (board padding superseded by 0087; fifth filter: 0114) |
 | [0032](0032-parallel-tag-writes-reopen-before-save.md) | Parallel pipeline scripts reopen a file before saving (discogs repository change) | Accepted |
 | [0033](0033-pipeline-tag-steps-run-in-sequence.md) | Dynamic range, ReplayGain and fingerprints run in sequence (discogs repository change) | Accepted |
 | [0034](0034-python-formatting-and-linting-with-ruff.md) | Python formatting and linting with ruff | Accepted |
@@ -99,6 +99,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0111](0111-sort-the-assignment-rows-by-their-numbers.md) | A button sorts the assignment rows by their disc and track numbers | Accepted |
 | [0112](0112-sort-album-artist-from-musicbrainz.md) | Sort Album Artist in the tag editor, filled from MusicBrainz, with an amber warning | Accepted |
 | [0113](0113-build-the-deploy-image-with-kiri-forge.md) | Build the deploy image with Kiri Forge and check its CPU before it leaves the Mac | Accepted |
+| [0114](0114-optional-filter-in-the-top-bar.md) | An "Optional" filter in the top bar: Fixed albums with optional items open | Accepted |
 
 ## History: superseded ADRs
 
@@ -162,7 +163,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
 | ReplayGain skip | 0028 |
-| top bar navigation entries, view switch | 0031, 0026, 0086, 0095 |
+| top bar navigation entries, view switch | 0031, 0026, 0086, 0095, 0114 |
 | layout, colours, widths, dialogs, UI styling | 0030 (colours, cards, dialogs), 0031 (top bar), 0094 (clear buttons, no ⌘K hint), 0095 (view toggle pill, top bar order), 0086 (list table), 0087 (table contrast), 0088 (sticky title row) |
 | how to test | 0018 |
 | commits, pushing, tags (no branches), release notes, commit descriptions, making a release, README and screenshots | 0020, 0069, 0070, 0071 |

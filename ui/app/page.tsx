@@ -21,7 +21,9 @@ const FILTERS = [
 	{ id: 'needs', label: 'Needs input' },
 	{ id: 'ready', label: 'Incomplete' },
 	{ id: 'fixed', label: 'Fixed' },
+	{ id: 'optional', label: 'Optional' },  // Fixed albums with optional items open, not a status (ADR 0114)
 ] as const
+const inFilter = (x: Album, f: string) => f === 'all' || x.status === f || (f === 'optional' && x.status === 'fixed' && !!x.missing?.some(m => m.optional))
 const TONE = { needs: 'bg-rose-100 border-rose-200/70', ready: 'bg-sky-100 border-sky-200/70', fixed: 'bg-emerald-100 border-emerald-200/70' }
 const BADGE = { needs: 'bg-rose-600 text-white', ready: 'bg-sky-600 text-white', fixed: 'bg-emerald-600 text-white' }
 const SORT_KEYS = ['recent', 'name', 'artist', 'status']
@@ -160,10 +162,10 @@ export default function Page() {
 		return () => document.removeEventListener('keydown', key)
 	}, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
-	const count = (s: string) => albums.filter(x => s === 'all' || x.status === s).length
+	const count = (s: string) => albums.filter(x => inFilter(x, s)).length
 	const shown = useMemo(() => {
 		const s = q.trim().toLowerCase()
-		const rows = albums.filter(x => (filter === 'all' || x.status === filter) && (!s || [x.name, x.album, x.artist, x.discogs, x.mbid].some(v => (v || '').toLowerCase().includes(s))))
+		const rows = albums.filter(x => inFilter(x, filter) && (!s || [x.name, x.album, x.artist, x.discogs, x.mbid].some(v => (v || '').toLowerCase().includes(s))))
 		return view === 'list' && tableSort ? rows.sort((a, b) => tableCompare(tableSort, a, b)) : rows.sort(SORTS[sort])
 	}, [albums, filter, q, sort, view, tableSort])
 
