@@ -16,7 +16,7 @@ One user, one browser tab. FastAPI backend, Next.js frontend, no database server
 
 You point Tagwright at two folders: a **staging folder** (where downloads land) and a **library folder** (what your music server reads). It then helps you take an album from one to the other.
 
-1. **See what each album needs.** Every folder directly in the staging folder is one album, with everything below it (a box set with `Disc 1 - ...` subfolders is one card, ADR 0076), shown as a card with cover, artist, album, year, Discogs ID, dynamic range, lyrics and a pipeline progress bar. The top bar filters: *Needs input*, *Incomplete*, *Fixed*. A switch next to it shows the albums as cards or as a compact, sortable list (ADR 0085, 0087).
+1. **See what each album needs.** Every folder directly in the staging folder is one album, with everything below it (a box set with `Disc 1 - ...` subfolders is one card, ADR 0076), shown as a card with cover, artist, album, year, Discogs ID, dynamic range, lyrics and a pipeline progress bar. The top bar filters: *Needs input*, *Incomplete*, *Fixed*, and *Optional* for the Fixed albums that still have something optional open, such as missing lyrics or a missing sort artist (ADR 0114). A switch next to it shows the albums as cards or as a compact, sortable list (ADR 0085, 0087). Below 1800 px the search is an icon: click it or press ⌘K (ADR 0115).
 2. **Fix it.** *Run fixes* runs the pipeline on the album and streams a live log.
 3. **Correct what automation cannot.** Choose the Discogs and MusicBrainz release, edit tags, fix lyrics, replace the cover.
 4. **Move it to the library.** *Move to library* places the files in the library layout.
@@ -40,7 +40,7 @@ One run does these steps in this order (ADR 0036):
 5. **Lyrics** from [lrclib.net](https://lrclib.net), synced (LRC) when available
 6. **Filenames** in the layout's file name pattern
 
-The inspector shows each step as done or partial, and which tracks lack it. Notes in the inspector all look alike: a red **Missing** or **Mismatch** with a stop symbol, warnings and hints with a warning sign, and a button where something can be done (*Run fixes*, *MusicBrainz*). Under the notes a grey box shows the current folder, the new folder with the album title and version, and **In your library**: the other versions of the same Discogs master that are already in the library (ADR 0082, 0083). The track list shows each track's time, channels, sample rate and bit depth, dynamic range and lyrics (`LRC`, `TXT`, `INS`, `---`).
+The inspector shows each step as done or partial, and which tracks lack it. Notes in the inspector all look alike: a red **Missing** or **Mismatch** with a stop symbol, warnings and hints with a warning sign, and a button where something can be done (*Run fixes*, *MusicBrainz*). A blue **Optional** box lists what does not keep an album from moving: missing lyrics, **No sort artist** and **Sort artist differs** (from the album's MusicBrainz release, looked up in the background); clicking a sort item opens the tag editor (ADR 0116). Under the notes a grey box shows the current folder, the new folder with the album title and version, and **In your library**: the other versions of the same Discogs master that are already in the library (ADR 0082, 0083). The track list shows each track's time, channels, sample rate and bit depth, dynamic range and lyrics (`LRC`, `TXT`, `INS`, `---`).
 
 ![Inspector: pipeline steps, track list with channel and DR badges](docs/screenshots/inspector.png)
 
@@ -50,7 +50,9 @@ Tags Tagwright writes are never read back as input, tags owned by Discogs are re
 
 ## Editing
 
-**Tag editor** has five tabs: Album, Tracks, Discogs, MusicBrainz and Other (every tag not shown elsewhere). The Album tab shows the album's format (empty means CD) and edition as plain fields you can type over (ADR 0097). Tracks lets you change disc, track number, title and artist (several artists as `A; B`, saved as one value each, ADR 0100), reorder by drag and drop, and see each track's time, sample rate and bit depth, channels and lyrics. Disc subtitles are bands between the tracks: a band per disc on a multi-disc album, and a band wherever the subtitle changes inside a disc, with a pen to type one, "+ divider here" to add one and an x to remove one (ADR 0081).
+**Tag editor** has five tabs: Album, Tracks, Discogs, MusicBrainz and Other (every tag not shown elsewhere). The Album tab shows the album's format (empty means CD) and edition as plain fields you can type over (ADR 0097). **Sort Album Artist** is filled from MusicBrainz ("Taylor, James") when it is empty and the album has a MusicBrainz release, and an amber line warns when it differs (ADR 0112, 0117). While anything differs from the files, the footer says *Unsaved changes* and rings Save (ADR 0117). Tracks lets you change disc, track number, title and artist (several artists as `A; B`, saved as one value each, ADR 0100), reorder by drag and drop, and see each track's time, sample rate and bit depth, channels and lyrics. Disc subtitles are bands between the tracks: a band per disc on a multi-disc album, and a band wherever the subtitle changes inside a disc, with a pen to type one, "+ divider here" to add one and an x to remove one (ADR 0081).
+
+![Tag editor, Album tab with Sort Album Artist and the unsaved-changes marker](docs/screenshots/tag-editor-album.png)
 
 ![Tag editor, Tracks tab](docs/screenshots/tag-editor-tracks.png)
 
@@ -112,7 +114,7 @@ Open <http://localhost:8080>. In Settings enter your **Discogs API key** (requir
 |---|---|
 | `STAGING_FOLDER` | Staging folder (required) |
 | `LIBRARY_FOLDER` | Library folder (required) |
-| `DATA_DIR` | Settings, library index, MusicBrainz cache (required) |
+| `DATA_DIR` | Settings, library index, MusicBrainz cache and sort names (required) |
 | `PORT` | HTTP port (optional, 8080) |
 | `LOG_LEVEL` | `DEBUG`, `INFO`, `WARNING` or `ERROR` (optional, `INFO`); `DEBUG` adds per-file detail |
 | `SYSLOG_HOST` | Also send the log to this syslog host (optional) |
@@ -127,7 +129,7 @@ The program logs jobs, moves, renames, assignments, tag, lyrics and cover edits 
 
 ### Docker
 
-A published image (amd64 and arm64) is on GitHub's registry; each release also has its own tag (for example `:0.8`, [ADR 0070](docs/adr/0070-releases.md)):
+A published image (amd64 and arm64) is on GitHub's registry; each release also has its own tag (for example `:0.9`, [ADR 0070](docs/adr/0070-releases.md)):
 
 ```bash
 docker pull ghcr.io/koehntopp/tagwright:latest

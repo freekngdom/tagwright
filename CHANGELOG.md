@@ -4,6 +4,8 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ## Unreleased
 
+## 0.9.0 (2026-11-30)
+
 ### Changed
 
 - When Sort Album Artist is empty or differs from MusicBrainz, the line under it shows the MusicBrainz sort name with a "Use it" link that fills the field [0118].
