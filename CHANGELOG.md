@@ -16,6 +16,10 @@ What changed for people who use Tagwright, newest first. Every functional change
 - A new top-bar filter, "Optional", lists the Fixed albums that still have something optional open, such as missing lyrics. They stay Fixed and can still move; the filter only finds them [0114].
 - The tag editor has a "Sort Album Artist" field (ALBUMARTISTSORT) below the album artist. For an album with a MusicBrainz release it is filled with MusicBrainz's sort name ("Taylor, James") when empty, and applying a MusicBrainz release fills it too. An amber line warns when it is empty or differs from MusicBrainz [0112].
 
+### Fixed
+
+- MusicBrainz lookups (sort artist, release search, lyrics languages) no longer fail at the first timeout or dropped connection: they try up to three times. When MusicBrainz is busy, a lookup can take up to about a minute instead of failing.
+
 ## 0.8.0 (2026-11-23)
 
 ### Changed

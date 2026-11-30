@@ -329,6 +329,9 @@ class TestLanguages:
 			TRACKNUMBER='1',
 			DISCNUMBER='1',
 		)
+		monkeypatch.setattr(
+			musicbrainz, 'release_languages', lambda *a: None
+		)  # no network (ADR 0035)
 		fixtags.fix_album(tmp_path / 'a', cfg, get=FakeGet(ANSWERS))
 		monkeypatch.setattr(musicbrainz, 'release_languages', lambda *a: self.MB)
 		assert fixtags.fix_album(tmp_path / 'a', cfg, get=FakeGet(ANSWERS)).changed == 1

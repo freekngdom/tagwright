@@ -32,6 +32,8 @@ api = RateLimitedApi(
 	interval=1.1,
 	backoff=5.0,
 	retry_codes=(429, 502, 503, 504),
+	retries=2,
+	retry_network=True,  # MusicBrainz drops or stalls single requests when it is busy
 )
 
 

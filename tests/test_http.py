@@ -166,6 +166,16 @@ def test_network_errors_are_502() -> None:
 	assert 'boom' in err.value.message
 
 
+def test_network_errors_are_retried_when_asked() -> None:
+	fake = Fake(TimeoutError('slow'), ConnectionResetError('reset'), ok({'a': 1}))
+	assert make(fake, retry_network=True, retries=2, backoff=5.0).get('/x') == {'a': 1}
+	assert len(fake.requests) == 3
+	fake = Fake(TimeoutError('slow'), TimeoutError('slow'), TimeoutError('slow'))
+	with pytest.raises(ApiError) as err:
+		make(fake, retry_network=True, retries=2, backoff=5.0).get('/x')
+	assert err.value.status == 502 and len(fake.requests) == 3
+
+
 def test_get_bytes_limits_the_size() -> None:
 	assert make(Fake(Response(b'abc'))).get_bytes('http://i/x', 10) == b'abc'
 	with pytest.raises(ApiError, match='too large'):

@@ -41,6 +41,7 @@ class RateLimitedApi:
 	backoff: float = 60.0  # seconds before a retry
 	exponential: bool = False  # backoff, 2 * backoff, 4 * backoff ...
 	retry_codes: tuple[int, ...] = (429,)
+	retry_network: bool = False  # also retry timeouts and dropped connections
 	low_header: str = ''  # response header with the remaining request budget ('' = none)
 	low_threshold: int = 3
 	low_pause: float = 5.0
@@ -87,7 +88,9 @@ class RateLimitedApi:
 					)
 				except OSError as e:
 					self._done(None)
-					raise ApiError(502, f'{self.name}: {e}') from e
+					if not self.retry_network or attempt == self.retries:
+						raise ApiError(502, f'{self.name}: {e}') from e
+					err = ApiError(502, f'{self.name}: {e}')
 				if attempt < self.retries:
 					wait = self.backoff * (2**attempt if self.exponential else 1)
 					log.warning(
