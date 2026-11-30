@@ -4,6 +4,10 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ## Unreleased
 
+### Changed
+
+- The top bar fits a 1440 px window again: the library and pipeline status were pushed off the screen. The filters use smaller text, the folder switch names only the folder you are in, the search is an icon below 1800 px (click it or press ⌘K), and Settings and the playback Stop button moved to the right end of the bar [0115].
+
 ### Added
 
 - A new top-bar filter, "Optional", lists the Fixed albums that still have something optional open, such as missing lyrics. They stay Fixed and can still move; the filter only finds them [0114].

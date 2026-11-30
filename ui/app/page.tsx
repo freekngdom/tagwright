@@ -47,7 +47,7 @@ export default function Page() {
 	const [tableSort, setTableSort] = useState<TableSort | null>(null)
 	const areaRef = useRef<'staging' | 'library'>('staging'), libPath = useRef(''), offerDelete = useRef(false)
 	const [filter, setFilter] = useState('all')
-	const [q, setQ] = useState('')
+	const [q, setQ] = useState(''), [searchOpen, setSearchOpen] = useState(false)  // below 1800 px the search is an icon until opened (ADR 0115)
 	const [sort, setSort] = useState('recent')
 	const [selected, setSelected] = useState<string | null>(null)
 	const [job, setJob] = useState<Job>({ state: 'idle', path: null, queue: [] })
@@ -60,6 +60,7 @@ export default function Page() {
 	const [cerr, setCerr] = useState(''), [moving, setMoving] = useState(false), [coverBusy, setCoverBusy] = useState<string | null>(null), [coverTick, setCoverTick] = useState(0)
 	const [kreload, setKreload] = useState(0)
 	const [playing, setPlaying] = useState<string | null>(null)
+	const openSearch = () => { setSearchOpen(true); setTimeout(() => searchRef.current?.focus()) }
 	const since = useRef(0), ticks = useRef(0), poll = useRef<ReturnType<typeof setTimeout>>(undefined), searchRef = useRef<HTMLInputElement>(null)
 
 	const a = albums.find(x => x.path === selected) || null
@@ -157,7 +158,7 @@ export default function Page() {
 			if (j.state === 'running') tick()
 		})()
 		player.onended = () => setPlaying(null)
-		const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); searchRef.current?.focus() } }
+		const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); openSearch() } }
 		document.addEventListener('keydown', key)
 		return () => document.removeEventListener('keydown', key)
 	}, [])  // eslint-disable-line react-hooks/exhaustive-deps
@@ -249,42 +250,39 @@ export default function Page() {
 	return (
 		<JobRunning.Provider value={job.state === 'running'}>
 		<div className="flex h-screen flex-col overflow-hidden bg-[#f1f4f9] text-[14px] text-slate-900">
-			<header className="flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-[#e9edf3] pl-6">
-				<div className="mr-2 flex items-center gap-2 font-serif text-xl font-semibold tracking-tight">
+			<header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-[#e9edf3] pl-4">
+				<div className="hidden items-center gap-2 font-serif min-[1800px]:flex text-xl font-semibold tracking-tight">
 					{/* eslint-disable-next-line @next/next/no-img-element */}
 					<img src="/static/icon.svg" alt="" className="size-8 shrink-0" />
 				</div>
 				<nav className="flex shrink-0 items-center gap-1">
 					{FILTERS.map(f => (
-						<button key={f.id} onClick={() => { if (filter === f.id) cycleSort(); else setFilter(f.id); setTableSort(null) }} title={filter === f.id ? `Sorted by ${SORT_NAMES[sort]}; click again to change` : undefined} className={`flex h-9 items-center gap-2 rounded-full px-4 text-[15px] font-medium ${filter === f.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
+						<button key={f.id} onClick={() => { if (filter === f.id) cycleSort(); else setFilter(f.id); setTableSort(null) }} title={filter === f.id ? `Sorted by ${SORT_NAMES[sort]}; click again to change` : undefined} className={`flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-medium ${filter === f.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
 						{f.label}<span className="font-normal text-slate-400">{count(f.id)}</span>
 					</button>
 				))}
 				</nav>
-				<button role="switch" aria-checked={area === 'library'} aria-label="Folder: staging or library" onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="ml-auto flex h-9 w-48 shrink-0 items-center justify-between gap-2 rounded-full border border-slate-300 bg-white px-4 text-[15px] font-medium">
-					<span className={area === 'staging' ? 'text-slate-900' : 'text-slate-400'}>Staging</span>
+				<div className="relative ml-auto flex min-w-0 shrink items-center gap-1">
+				<button role="switch" aria-checked={area === 'library'} aria-label="Folder: staging or library" onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium">
 					<span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${area === 'library' ? 'bg-slate-700' : 'bg-slate-300'}`}>
 						<span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${area === 'library' ? 'left-[1.125rem]' : 'left-0.5'}`} />
 					</span>
-					<span className={area === 'library' ? 'text-slate-900' : 'text-slate-400'}>Library</span>
+					<span className="w-12 text-slate-900">{area === 'library' ? 'Library' : 'Staging'}</span>
 				</button>
 				<button onClick={async () => { await load('', true); toast.success('Rescanned') }} title="Rescan folder" aria-label="Rescan folder" className="grid size-9 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-white/60"><RefreshCw className="size-4" /></button>
 				<div className="flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-slate-300 bg-white p-[2px]" role="group" aria-label="Board view">
 					<button onClick={() => chooseView('cards')} aria-pressed={view === 'cards'} title="Card view" aria-label="Card view" className={`grid h-full w-9 place-items-center rounded-full ${view === 'cards' ? 'bg-slate-200 text-slate-900' : 'text-slate-400 hover:text-slate-700'}`}><LayoutGrid className="size-4" /></button>
 					<button onClick={() => chooseView('list')} aria-pressed={view === 'list'} title="List view" aria-label="List view" className={`grid h-full w-9 place-items-center rounded-full ${view === 'list' ? 'bg-slate-200 text-slate-900' : 'text-slate-400 hover:text-slate-700'}`}><List className="size-4" /></button>
 				</div>
-				<div className="relative w-72 min-w-20 shrink">
+				<button onClick={openSearch} title="Search albums, artists, IDs (⌘K)" aria-label="Search" className={`${searchOpen || q ? 'hidden' : 'grid min-[1800px]:hidden'} size-9 shrink-0 place-items-center rounded-full border border-slate-300 bg-white text-slate-600 hover:text-slate-900`}><Search className="size-4" /></button>
+				<div className={`w-72 min-w-20 shrink ${searchOpen || q ? 'absolute inset-y-0 right-0 z-20 flex items-center min-[1800px]:static' : 'hidden min-[1800px]:block'}`}>
+					<div className="relative w-full" onBlur={e => { if (!q && !e.currentTarget.contains(e.relatedTarget as Node)) setSearchOpen(false) }}>
 					<Search className="pointer-events-none absolute left-3 top-2.5 z-10 size-4 text-slate-400" />
 					<Input ref={searchRef} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search" title="Search albums, artists, IDs (⌘K)" className="h-9 rounded-full border-slate-300 bg-white pl-9 pr-8" />
+					</div>
 				</div>
-				{playing && (
-					<button onClick={stopPlayback} title="Stop playback" aria-label="Stop playback" className="mr-1 flex h-9 shrink-0 items-center gap-2 rounded-full border border-yellow-400 bg-yellow-100 px-3 text-[15px] text-slate-800 hover:bg-yellow-200">
-						<span className="flex h-4 items-center gap-0.5">{[0, 0.25, 0.5, 0.15].map(d => <i key={d} className="eq-bar block w-0.5 rounded-sm bg-slate-900" style={{ animationDelay: `${d}s` }} />)}</span>
-						<Square className="size-3.5 fill-current" />Stop
-					</button>
-				)}
-				<button onClick={() => setDlg({ kind: 'settings' })} title="Settings" aria-label="Settings" className="mr-3 grid size-9 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-white/60"><Settings className="size-5" /></button>
-				<div className="ml-2 flex h-full w-[600px] shrink-0 items-center gap-2 border-l px-4 text-[15px] min-[1600px]:w-[720px]">
+				</div>
+				<div className="ml-1 flex h-full w-[600px] shrink-0 items-center gap-2 border-l px-4 text-[15px] min-[1600px]:w-[720px]">
 					<LibraryIndicator st={lib.st} open={() => setDlg({ kind: 'library' })} />
 					<div className="h-8 w-px shrink-0 bg-slate-300" />
 					<span className={`size-2 shrink-0 rounded-full ${job.state === 'running' ? 'animate-pulse bg-sky-500' : job.state === 'failed' ? 'bg-rose-500' : job.state === 'stopped' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
@@ -295,6 +293,13 @@ export default function Page() {
 						</div>
 					</div>
 					{job.state === 'running' && <Button variant="outline" className="h-9 rounded-full border-rose-300 px-4 text-[15px] text-rose-600" onClick={async () => { try { await post('/api/stop', {}); toast.warning('Stopping…') } catch (e: any) { toast.error(e.message) } }}>Stop</Button>}
+					{playing && (
+						<button onClick={stopPlayback} title="Stop playback" aria-label="Stop playback" className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-yellow-400 bg-yellow-100 px-3 text-[15px] text-slate-800 hover:bg-yellow-200">
+							<span className="flex h-4 items-center gap-0.5">{[0, 0.25, 0.5, 0.15].map(d => <i key={d} className="eq-bar block w-0.5 rounded-sm bg-slate-900" style={{ animationDelay: `${d}s` }} />)}</span>
+							<Square className="size-3.5 fill-current" />Stop
+						</button>
+					)}
+					<button onClick={() => setDlg({ kind: 'settings' })} title="Settings" aria-label="Settings" className="grid size-9 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-white/60"><Settings className="size-5" /></button>
 				</div>
 			</header>
 			<div className="flex min-h-0 flex-1">

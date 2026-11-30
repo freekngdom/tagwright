@@ -27,7 +27,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0028](0028-replaygain-skip-needs-album-gain.md) | rsgain skips an album only when it already has album gain | Accepted |
 | [0029](0029-nextjs-frontend-static-export.md) | Frontend in Next.js with shadcn/ui, built to a committed static export | Accepted |
 | [0030](0030-ui-layout-and-design-system-v2.md) | UI layout and design system v2 (shadcn/ui; its sidebar replaced by 0031) | Accepted |
-| [0031](0031-top-bar-again.md) | Top bar again, no sidebar, no Artists list | Accepted (board padding superseded by 0087; fifth filter: 0114) |
+| [0031](0031-top-bar-again.md) | Top bar again, no sidebar, no Artists list | Accepted (board padding superseded by 0087; fifth filter: 0114; compact sizes: 0115) |
 | [0032](0032-parallel-tag-writes-reopen-before-save.md) | Parallel pipeline scripts reopen a file before saving (discogs repository change) | Accepted |
 | [0033](0033-pipeline-tag-steps-run-in-sequence.md) | Dynamic range, ReplayGain and fingerprints run in sequence (discogs repository change) | Accepted |
 | [0034](0034-python-formatting-and-linting-with-ruff.md) | Python formatting and linting with ruff | Accepted |
@@ -55,7 +55,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0065](0065-quiet-polling-lines.md) | Successful polls of /api/library and /api/job stay out of the access log | Accepted |
 | [0066](0066-more-application-events-and-log-level.md) | Renames, tag edits and lyrics edits are logged; LOG_LEVEL | Accepted |
 | [0067](0067-stored-album-summaries.md) | Album summaries are stored in SQLite and the library is listed from the index | Accepted |
-| [0068](0068-playback-can-always-be-stopped.md) | Playback can always be stopped: a Stop button in the top bar, and it stops when the album is gone | Accepted |
+| [0068](0068-playback-can-always-be-stopped.md) | Playback can always be stopped: a Stop button in the top bar, and it stops when the album is gone | Accepted (button position: 0115) |
 | [0069](0069-release-notes-and-commit-descriptions.md) | Release notes in CHANGELOG.md for every functional change; detailed commit descriptions | Accepted |
 | [0070](0070-releases.md) | Releases: version tag, versioned image on ghcr.io, GitHub release with the changelog notes | Accepted |
 | [0071](0071-readme-and-screenshots-at-every-release.md) | The README and its screenshots are updated at every release | Accepted |
@@ -80,7 +80,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0092](0092-cover-controls-and-full-size-view.md) | Compact cover field controls and a double-click full-size view | Accepted |
 | [0093](0093-cover-preview-size.md) | Cover previews fill their field and show W×H in the header | Accepted |
 | [0094](0094-clear-buttons-and-no-shortcut-hint.md) | Every text field can be cleared with an x; no ⌘K hint in the search | Accepted |
-| [0095](0095-view-toggle-pill-beside-the-folder-switch.md) | The view toggle is a pill; Rescan and the toggle sit between the folder switch and the search | Accepted |
+| [0095](0095-view-toggle-pill-beside-the-folder-switch.md) | The view toggle is a pill; Rescan and the toggle sit between the folder switch and the search | Accepted (folder switch label, search and Settings: 0115) |
 | [0096](0096-paste-into-every-cover-field.md) | Paste an image into every cover field (front replaces, the others append) | Accepted |
 | [0097](0097-album-format-is-a-plain-field.md) | Album Format is a plain field showing ALBUM_FORMAT, without an override tag | Accepted |
 | [0098](0098-artwork-per-disc.md) | Artwork per disc; cover files per disc folder and rebuilt when library art changes | Accepted (album-folder cover: 0099; 0105) |
@@ -100,6 +100,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0112](0112-sort-album-artist-from-musicbrainz.md) | Sort Album Artist in the tag editor, filled from MusicBrainz, with an amber warning | Accepted |
 | [0113](0113-build-the-deploy-image-with-kiri-forge.md) | Build the deploy image with Kiri Forge and check its CPU before it leaves the Mac | Accepted |
 | [0114](0114-optional-filter-in-the-top-bar.md) | An "Optional" filter in the top bar: Fixed albums with optional items open | Accepted |
+| [0115](0115-compact-top-bar.md) | A compact top bar that fits at 1440 px (13 px filters, search icon below 1800 px, Settings in the right zone) | Accepted |
 
 ## History: superseded ADRs
 
@@ -163,8 +164,8 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
 | ReplayGain skip | 0028 |
-| top bar navigation entries, view switch | 0031, 0026, 0086, 0095, 0114 |
-| layout, colours, widths, dialogs, UI styling | 0030 (colours, cards, dialogs), 0031 (top bar), 0094 (clear buttons, no ⌘K hint), 0095 (view toggle pill, top bar order), 0086 (list table), 0087 (table contrast), 0088 (sticky title row) |
+| top bar navigation entries, view switch | 0031, 0026, 0086, 0095, 0114, 0115 |
+| layout, colours, widths, dialogs, UI styling | 0030 (colours, cards, dialogs), 0031 (top bar), 0115 (compact top bar), 0094 (clear buttons, no ⌘K hint), 0095 (view toggle pill, top bar order), 0086 (list table), 0087 (table contrast), 0088 (sticky title row) |
 | how to test | 0018 |
 | commits, pushing, tags (no branches), release notes, commit descriptions, making a release, README and screenshots | 0020, 0069, 0070, 0071 |
 | Docker image build, publishing and the server's stack | 0084, 0113, 0003 |
