@@ -103,6 +103,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0115](0115-compact-top-bar.md) | A compact top bar that fits at 1440 px (13 px filters, search icon below 1800 px, Settings in the right zone) | Accepted |
 | [0116](0116-sort-artist-checked-on-every-scan.md) | Missing or different sort artists show up on every scan as optional items | Accepted (tag editor refresh: 0117) |
 | [0117](0117-sort-artist-lookup-and-unsaved-marker.md) | A light sort-artist lookup in the tag editor, and an unsaved-changes marker in its footer | Accepted |
+| [0118](0118-offer-the-musicbrainz-sort-name.md) | The tag editor offers the known MusicBrainz sort name under Sort Album Artist (Use it) | Accepted |
 
 ## History: superseded ADRs
 
@@ -156,7 +157,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Move to ingest | 0011, 0091 |
 | Discogs search, track assignment, filled tags, re-assignment | 0053, 0089, 0100 (artists, credits, legacy tags), 0101 (disc and track from positions), 0102 (one track on several discs) |
 | MusicBrainz search, MusicBrainz tags | 0023, 0078, 0112, 0116 |
-| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0112 (Sort Album Artist), 0117 (sort lookup, unsaved marker) |
+| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0112 (Sort Album Artist), 0117 (sort lookup, unsaved marker), 0118 (Use it) |
 | play button, track edit dialog, lyrics editing | 0015, 0021 (artist field, lrclib search) |
 | cover display, size warning, cover upload | 0016, 0090 |
 | cover delete | 0024, 0090 |

@@ -273,8 +273,10 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 									const v = (fields.ALBUMARTISTSORT ?? '').trim()
 									if (!v && mbState === 'loading') return <Small>Looking up the sort name on MusicBrainz…</Small>
 									if (!v && mbState === 'failed') return <Warn>MusicBrainz did not answer. <button className="underline" onClick={() => setMbTry(n => n + 1)}>Try again</button> or type one.</Warn>
+									const use = <button className="underline" onClick={() => setFields(f => ({ ...f, ALBUMARTISTSORT: mbSort }))}>Use it</button>  // ADR 0118
+									if (!v && mbSort) return <Warn>No sort name. MusicBrainz: {mbSort}. {use}</Warn>
 									if (!v) return <Warn>No sort name. Choose a MusicBrainz release to fill it, or type one.</Warn>
-									if (mbSort && v !== mbSort) return <Warn>MusicBrainz: {mbSort}</Warn>
+									if (mbSort && v !== mbSort) return <Warn>MusicBrainz: {mbSort}. {use}</Warn>
 									if (mbSort && !d.fields.ALBUMARTISTSORT) return <Small>Filled from MusicBrainz; saved with Save.</Small>
 									return null
 								})()}

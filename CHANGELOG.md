@@ -6,6 +6,7 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ### Changed
 
+- When Sort Album Artist is empty or differs from MusicBrainz, the line under it shows the MusicBrainz sort name with a "Use it" link that fills the field [0118].
 - The tag editor fills an empty Sort Album Artist much faster and more reliably: it uses the sort name already looked up, or asks MusicBrainz only for the artist credit. While it waits it says so, and if MusicBrainz does not answer it offers Try again [0117].
 - The top bar fits a 1440 px window again: the library and pipeline status were pushed off the screen. The filters use smaller text, the folder switch names only the folder you are in, the search is an icon below 1800 px (click it or press ⌘K), and Settings and the playback Stop button moved to the right end of the bar [0115].
 
