@@ -7,6 +7,7 @@ What changed for people who use Tagwright, newest first. Every functional change
 ### Fixed
 
 - Opening the tag editor again on an album fills an empty Sort Album Artist and offers the MusicBrainz sort name (Use it) again. Before, only the first opening did, until the page was reloaded [0117, 0118].
+- Saving the tag editor writes Sort Album Artist to every track when some tracks lack it. Before, an unedited value (taken from the first track) was not saved, so **No sort artist** stayed [0116].
 
 ## 0.9.0 (2026-11-30)
 

@@ -235,6 +235,8 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 	tracks.forEach(x => { const o = d.tracks.find((y: any) => y.file === x.file); if (o && KTRACK.some(([k]) => x[k] !== o[k])) edited.push(x) })
 	const dirty = Object.keys(changed).length > 0 || edited.length > 0  // the footer says so (ADR 0117)
 	const save = async () => {
+		// Sort Album Artist is album-wide: when some tracks lack it, Save writes the shown value to every file, also unedited
+		if (fields.ALBUMARTISTSORT?.trim() && a.missing?.some(m => m.label === 'No sort artist')) changed.ALBUMARTISTSORT = fields.ALBUMARTISTSORT
 		if (!Object.keys(changed).length && !edited.length) return onClose()
 		if (edited.some(x => !['title', 'disc', 'track'].every(k => String(x[k]).trim()))) return setErr('Title, disc and track must not be empty.')
 		// The dialog closes at once; the step circles of the inspector spin until the server answers (a format, catalog # or
