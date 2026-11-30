@@ -207,7 +207,6 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 	useEffect(() => {
 		if (!a) return
 		let live = true
-		setMbSort(''); setMbState('')
 		api('/api/tags?path=' + encodeURIComponent(a.path)).then(r => {
 			if (!live) return
 			setD(r); setFields({ ...r.fields }); setTracks(r.tracks.map((x: any) => ({ ...x }))); setErr('')
@@ -216,6 +215,7 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 	}, [a?.path, reload])  // eslint-disable-line react-hooks/exhaustive-deps
 	const savedMbid = d?.fields?.MUSICBRAINZ_ALBUMID ?? ''
 	useEffect(() => {  // the sort name from the light, remembered lookup (ADR 0117); filled when empty, written on Save
+		setMbSort(''); setMbState('')
 		if (!savedMbid) return
 		let live = true
 		setMbState('loading')
@@ -227,7 +227,7 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 			setFields(f => f.ALBUMARTISTSORT?.trim() ? f : { ...f, ALBUMARTISTSORT: m.artist_sort })
 		}, () => { if (live) setMbState('failed') })
 		return () => { live = false }
-	}, [savedMbid, mbTry])
+	}, [d, savedMbid, mbTry])  // after every load of the files (each opening, the same album too: the dialog stays mounted), so the fill is not overwritten by the load
 	useEffect(() => { setT(tab) }, [tab, a?.path])
 	if (!a || !d) return null
 	const changed: Record<string, string> = {}, edited: any[] = []
