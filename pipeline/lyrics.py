@@ -50,6 +50,12 @@ REPORT_EVERY = 5.0  # seconds between progress lines
 type Lookup = Callable[
 	[dict[str, str]], dict | None
 ]  # lrclib params -> body, {} for 404, None for "no answer"
+type Search = Callable[
+	[dict[str, str]], list[dict] | None
+]  # lrclib params -> matching records, [] for none, None for "no answer"
+SEARCH_TOLERANCE = (
+	3.0  # seconds: a search result this close to the file's length is the same recording (ADR 0021)
+)
 
 
 def strip_trailing_bracket(title: str) -> str:
@@ -108,7 +114,33 @@ def search_params(
 	]
 
 
-def fetch_one(path: Path, lookup: Lookup) -> Result:
+def synced_lrc(body: dict) -> str:
+	"""The usable synced lyrics of an lrclib record with centiseconds, '' when it has none or they are invalid."""
+	lrc = re.sub(r'\[(\d{2}:\d{2}\.\d{2})\d\]', r'[\1]', body.get('syncedLyrics') or '')
+	return '' if not lrc or is_invalid_lrc(lrc) else lrc
+
+
+def pick_synced(records: list[dict], length: float, album: str) -> dict | None:
+	"""The record of a search to take synced lyrics from (ADR 0120): synced, not instrumental, within
+	SEARCH_TOLERANCE of the file's length; the same album first, then the closest length."""
+	fits = [
+		r
+		for r in records
+		if synced_lrc(r)
+		and not r.get('instrumental')
+		and abs((r.get('duration') or 0) - length) <= SEARCH_TOLERANCE
+	]
+	return min(
+		fits,
+		key=lambda r: (
+			(r.get('albumName') or '').casefold() != album.casefold(),
+			abs((r.get('duration') or 0) - length),
+		),
+		default=None,
+	)
+
+
+def fetch_one(path: Path, lookup: Lookup, search: Search | None = None) -> Result:
 	"""Read the tags of a file and decide what its lyrics should be."""
 	if not path.is_file():
 		return Result(path)
@@ -186,17 +218,28 @@ def fetch_one(path: Path, lookup: Lookup) -> Result:
 			'skip' if marker == existing else 'new',
 		)
 
-	if data.get('syncedLyrics'):
-		lrc = re.sub(r'\[(\d{2}:\d{2}\.\d{2})\d\]', r'[\1]', data['syncedLyrics'])
-		if is_invalid_lrc(lrc):
-			log.warning('Invalid LRC timestamps from lrclib, skipping: %s (%s)', title, artist)
-		else:
-			lrc = capitalize_lrc(
-				normalize_lrc_text(apply_headers(lrc, artist, title, album, length))
+	if data.get('syncedLyrics') and not synced_lrc(data):
+		log.warning('Invalid LRC timestamps from lrclib, skipping: %s (%s)', title, artist)
+	lrc = synced_lrc(data)
+	if not lrc and search and not data.get('instrumental'):
+		# The exact lookup answers with one record, often a plain-text one although other records of the
+		# same recording are synced (ADR 0120): look in the search results of this artist and title
+		best = pick_synced(
+			search({'artist_name': artist, 'track_name': title}) or [], length, album
+		)
+		if best:
+			log.info(
+				'Synced lyrics found by search (album %s): %s - %s',
+				best.get('albumName'),
+				artist,
+				title,
 			)
-			return result(
-				existing if lrc == existing else lrc, 'lrc', 'skip' if lrc == existing else 'new'
-			)
+			lrc = synced_lrc(best)
+	if lrc:
+		lrc = capitalize_lrc(normalize_lrc_text(apply_headers(lrc, artist, title, album, length)))
+		return result(
+			existing if lrc == existing else lrc, 'lrc', 'skip' if lrc == existing else 'new'
+		)
 	if data.get('plainLyrics') and not existing:
 		return result(capitalize_txt(normalize_text(data['plainLyrics'])), 'txt', 'new')
 
@@ -266,10 +309,13 @@ def run(
 	ctx: Context,
 	lookup: Lookup | None = None,
 	retry_rounds: tuple[tuple[float, int], ...] = RETRY_ROUNDS,
+	search: Search | None = None,
 ) -> None:
-	"""Fetch, fix and write the lyrics of an album. `lookup` is replaced in tests (no network)."""
+	"""Fetch, fix and write the lyrics of an album. `lookup` and `search` are replaced in tests (no network);
+	with a `lookup` given and no `search`, nothing is searched."""
 	pacer = lrclib.Pacer()
-	lookup = lookup or partial(lrclib.get, pacer)
+	if lookup is None:
+		lookup, search = partial(lrclib.get, pacer), search or partial(lrclib.search, pacer)
 	tracks = collect_tracks(album)
 	log.info(
 		'Fetching lyrics for %d tracks with %d workers (lrclib requests go one at a time)',
@@ -302,7 +348,7 @@ def run(
 		failed: list[Path] = []
 		with ThreadPoolExecutor(max_workers=workers) as executor:
 			futures: dict[Future[Result], Path] = {
-				executor.submit(fetch_one, p, lookup): p for p in paths
+				executor.submit(fetch_one, p, lookup, search): p for p in paths
 			}
 			try:
 				for future in as_completed(futures):

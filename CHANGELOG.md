@@ -6,6 +6,8 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ### Changed
 
+- The lyrics step finds **synced lyrics (LRC)** more often: when lrclib's exact answer is plain text only, it searches lrclib for a synced record of the same song within 3 seconds of the track's length and takes it (the same album first). Tracks that had plain text only become LRC on the next run [0120].
+
 - The **catalogue number** has no override any more: a Discogs assignment always writes the release's number, and the Tag Editor shows it as a read-only **Catalog #**. The old override field kept a wrong value across assignments (four DCC Gold Discs got "DCC 24 KT Gold Disc" as their catalogue number); text like that belongs in Album Format or Album Edition [0119].
 
 ### Fixed

@@ -492,3 +492,84 @@ class TestRun:
 		ctx.stop.set()
 		with pytest.raises(Stopped):
 			lyrics.run(a, ctx, Lookup({'One': {'plainLyrics': 'x'}}), retry_rounds=())
+
+
+class TestSearchFallback:
+	"""ADR 0120: when the exact lookup has no synced lyrics, the search is asked once; the test files are 0.2 s long."""
+
+	@staticmethod
+	def search(records: list[dict] | None) -> tuple[lyrics.Search, list[dict[str, str]]]:
+		calls: list[dict[str, str]] = []
+
+		def run(params: dict[str, str]) -> list[dict] | None:
+			calls.append(params)
+			return records
+
+		return run, calls
+
+	def test_a_synced_record_of_the_search_replaces_plain_lyrics(
+		self, make_flac: MakeFlac, tmp_path: Path
+	) -> None:
+		f = song(make_flac, tmp_path / 'a.flac')
+		search, calls = self.search(
+			[
+				{'albumName': 'Other', 'duration': 1, 'syncedLyrics': SYNCED, 'plainLyrics': 'x'},
+				{'albumName': 'Album', 'duration': 2, 'syncedLyrics': '[00:09.000]mine'},
+			]
+		)
+		r = lyrics.fetch_one(f, Lookup({'Song': {'plainLyrics': 'words'}}), search)
+		assert (r.kind, r.action) == ('lrc', 'new')
+		assert (
+			'[00:09.00]Mine' in r.lyrics
+		)  # the record of the same album, although its length is further off
+		assert calls == [{'artist_name': 'Artist', 'track_name': 'Song'}]
+
+	def test_the_search_also_finds_what_the_lookup_missed(
+		self, make_flac: MakeFlac, tmp_path: Path
+	) -> None:
+		f = song(make_flac, tmp_path / 'a.flac')
+		search, _ = self.search([{'albumName': 'X', 'duration': 0, 'syncedLyrics': SYNCED}])
+		r = lyrics.fetch_one(f, Lookup(), search)
+		assert (r.kind, r.action) == ('lrc', 'new')
+
+	def test_a_record_of_another_length_is_not_taken(
+		self, make_flac: MakeFlac, tmp_path: Path
+	) -> None:
+		f = song(make_flac, tmp_path / 'a.flac')
+		search, _ = self.search([{'albumName': 'Album', 'duration': 200, 'syncedLyrics': SYNCED}])
+		r = lyrics.fetch_one(f, Lookup({'Song': {'plainLyrics': 'words'}}), search)
+		assert (r.kind, r.action) == ('txt', 'new')
+
+	def test_a_failed_search_keeps_the_lookup_result(
+		self, make_flac: MakeFlac, tmp_path: Path
+	) -> None:
+		f = song(make_flac, tmp_path / 'a.flac')
+		search, _ = self.search(None)
+		r = lyrics.fetch_one(f, Lookup({'Song': {'plainLyrics': 'words'}}), search)
+		assert (r.kind, r.action) == ('txt', 'new')
+
+	def test_the_search_is_not_asked_when_the_lookup_has_synced_lyrics(
+		self, make_flac: MakeFlac, tmp_path: Path
+	) -> None:
+		f = song(make_flac, tmp_path / 'a.flac')
+		search, calls = self.search([])
+		lyrics.fetch_one(f, Lookup({'Song': {'syncedLyrics': SYNCED}}), search)
+		assert calls == []
+
+	def test_an_existing_lrc_asks_nothing(self, make_flac: MakeFlac, tmp_path: Path) -> None:
+		f = song(make_flac, tmp_path / 'a.flac', LYRICS='[00:01.12]Hello there')
+		search, calls = self.search([])
+		lookup = Lookup()
+		lyrics.fetch_one(f, lookup, search)
+		assert calls == [] and lookup.calls == []
+
+	def test_a_plain_text_track_becomes_lrc_in_a_run(
+		self, ctx: Context, make_flac: MakeFlac, tmp_path: Path
+	) -> None:
+		a = tmp_path / 'a'
+		song(make_flac, a / '01.flac', LYRICS='old words')
+		search, _ = self.search([{'albumName': 'Album', 'duration': 0, 'syncedLyrics': SYNCED}])
+		lyrics.run(
+			a, ctx, Lookup({'Song': {'plainLyrics': 'words'}}), retry_rounds=(), search=search
+		)
+		assert lyrics_of(a / '01.flac').startswith('[ar:Artist]')

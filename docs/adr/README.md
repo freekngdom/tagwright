@@ -105,6 +105,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0117](0117-sort-artist-lookup-and-unsaved-marker.md) | A light sort-artist lookup in the tag editor, and an unsaved-changes marker in its footer | Accepted |
 | [0118](0118-offer-the-musicbrainz-sort-name.md) | The tag editor offers the known MusicBrainz sort name under Sort Album Artist (Use it) | Accepted |
 | [0119](0119-catalogue-number-has-no-override.md) | The catalogue number is led by Discogs and has no override; the Album tab shows it read-only | Accepted |
+| [0120](0120-lyrics-step-searches-for-synced-lyrics.md) | The lyrics step searches lrclib for synced lyrics when the exact lookup has none | Accepted |
 
 ## History: superseded ADRs
 
@@ -150,7 +151,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | status names, the Missing box, the missing badges on cards | 0054 |
 | track rows and the badges on them (channels) | 0040, 0015 |
 | frontend stack, `ui/`, building `static/ui/` | 0029 |
-| statuses, steps, lyrics rules, optional lyrics, scan cache, what is missing | 0054, 0116 (sort artist items) |
+| statuses, steps, lyrics rules, optional lyrics, scan cache, what is missing | 0054, 0116 (sort artist items), 0120 (search for synced lyrics) |
 | paths, endpoints, secrets, access | 0007 |
 | jobs, queue, log, endpoints that write | 0008 |
 | settings dialog, API keys, config overlay | 0009, 0044 (no lrclib key), 0045 (folders read-only) |

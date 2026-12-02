@@ -29,6 +29,7 @@ def headers() -> dict[str, str]:
 
 
 LRCLIB_GET_URL = 'https://lrclib.net/api/get'
+LRCLIB_SEARCH_URL = 'https://lrclib.net/api/search'
 MAX_ATTEMPTS = 4  # per request; the shared Pacer spaces the attempts
 MAX_RETRY_AFTER = 300.0
 # Spacing like the official client (lrcget): wait BASE_INTERVAL plus up to REQUEST_JITTER after
@@ -174,12 +175,13 @@ def get(
 	params: dict[str, str],
 	opener: Callable[..., Any] = urllib.request.urlopen,
 	sleep: Callable[[float], None] = time.sleep,
-) -> dict | None:
-	"""One lrclib lookup: the JSON body on 200, {} on 404, None if lrclib kept failing."""
+	url: str = LRCLIB_GET_URL,
+) -> Any:  # a dict for a lookup, a list for a search; json.load gives either
+	"""One lrclib request: the JSON body on 200, {} on 404, None if lrclib kept failing."""
 	reason = ''
 	if pacer.is_down():
 		return None  # circuit open: defer to the retry rounds instead of waiting again
-	url = LRCLIB_GET_URL + '?' + urlencode(params)
+	url = url + '?' + urlencode(params)
 	for attempt in range(MAX_ATTEMPTS):
 		started_at = pacer.acquire()
 		retry_after = None
@@ -223,3 +225,14 @@ def get(
 			# 5xx / network error: plain backoff, the pacing interval stays as it is
 			sleep(RETRY_BACKOFF * 2**attempt * (1 + random.uniform(0, 0.3)))
 	return None
+
+
+def search(
+	pacer: Pacer,
+	params: dict[str, str],
+	opener: Callable[..., Any] = urllib.request.urlopen,
+	sleep: Callable[[float], None] = time.sleep,
+) -> list[dict] | None:
+	"""A lrclib search: the matching records, [] when there are none, None if lrclib kept failing (ADR 0120)."""
+	body = get(pacer, params, opener, sleep, LRCLIB_SEARCH_URL)
+	return [] if body == {} else body
