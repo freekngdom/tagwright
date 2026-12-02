@@ -175,12 +175,13 @@ def test_a_real_catalogue_number_replaces_the_placeholder_none(
 		if f == second:
 			a['CATALOGNUMBER_OVERRIDE'] = [
 				value
-			]  # a manual value is kept by its override (ADR 0080)
+			]  # legacy tag, removed by the assignment (ADR 0119)
 		a.save()
 	apply(client, album)
 	got = {f.name: FLAC(f)['CATALOGNUMBER'] for f in (first, second)}
 	assert got[first.name] == ['CAT-9']  # 'none' was a placeholder
-	assert got[second.name] == ['USER-1']  # the override keeps it
+	assert got[second.name] == ['CAT-9']  # Discogs leads, a legacy override no longer keeps it
+	assert 'CATALOGNUMBER_OVERRIDE' not in FLAC(second)
 
 
 def test_discogs_leads_the_album_format_and_catalogue_number_an_override_keeps_a_manual_value(
@@ -247,7 +248,7 @@ def test_when_the_refresh_fails_the_missing_version_reopens_the_tags_step(
 	monkeypatch.setattr(tagwright, 'fix_album', down)
 	r = client.post(
 		'/api/tags',
-		json={'path': str(album), 'fields': {'CATALOGNUMBER_OVERRIDE': 'NEW-1'}, 'tracks': []},
+		json={'path': str(album), 'fields': {'ALBUM_EDITION': 'NEW-1'}, 'tracks': []},
 	)
 	assert r.status_code == 200
 	assert 'VERSION' not in FLAC(sorted(album.glob('*.flac'))[0]).tags

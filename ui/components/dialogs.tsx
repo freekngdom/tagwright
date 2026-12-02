@@ -239,9 +239,9 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 		if (fields.ALBUMARTISTSORT?.trim() && a.missing?.some(m => m.label === 'No sort artist')) changed.ALBUMARTISTSORT = fields.ALBUMARTISTSORT
 		if (!Object.keys(changed).length && !edited.length) return onClose()
 		if (edited.some(x => !['title', 'disc', 'track'].every(k => String(x[k]).trim()))) return setErr('Title, disc and track must not be empty.')
-		// The dialog closes at once; the step circles of the inspector spin until the server answers (a format, catalog # or
+		// The dialog closes at once; the step circles of the inspector spin until the server answers (a format or
 		// edition edit rewrites the Discogs tags, ADR 0049, and every save renames the files)
-		const end = begin(a.path, ['ALBUM_FORMAT', 'CATALOGNUMBER_OVERRIDE', 'ALBUM_EDITION'].some(k => k in changed) ? ['Tags and cover', 'Filenames'] : ['Filenames'])
+		const end = begin(a.path, ['ALBUM_FORMAT', 'ALBUM_EDITION'].some(k => k in changed) ? ['Tags and cover', 'Filenames'] : ['Filenames'])
 		onClose()
 		try { await post('/api/tags', { path: a.path, fields: changed, tracks: edited }); toast.success('Tags saved'); done(a.path) }
 		catch (e: any) { toast.error(e.message) }
@@ -290,10 +290,7 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 							<Field label="Album Edition" help="For example Remastered or Gold Disc. Part of the version string."><Input value={fields.ALBUM_EDITION ?? ''} onChange={e => setFields({ ...fields, ALBUM_EDITION: e.target.value })} /></Field>
 						</div>
 						<div className="grid grid-cols-3 gap-x-6">
-							<Field label="Catalog # Override" help="Part of the version string. Saved as CATALOGNUMBER_OVERRIDE and kept when a Discogs release is assigned. Empty restores the Discogs number.">
-								<Input value={fields.CATALOGNUMBER_OVERRIDE ?? ''} onChange={e => setFields({ ...fields, CATALOGNUMBER_OVERRIDE: e.target.value })} />
-								{d.catalog && <Small>CATALOGNUMBER: {d.catalog}</Small>}
-							</Field>
+							<Field label="Catalog #" help="From Discogs, read-only."><Input readOnly tabIndex={-1} className="bg-slate-50 text-slate-600" value={d.catalog ?? ''} /></Field>
 							<Field label="Year Release" help="From Discogs, read-only."><Input readOnly tabIndex={-1} className="bg-slate-50 text-slate-600" value={dval('ALBUM_RELEASE_YEAR')} /></Field>
 							<Field label="Year Master Release" help="From Discogs, read-only."><Input readOnly tabIndex={-1} className="bg-slate-50 text-slate-600" value={dval('ALBUM_MASTER_YEAR')} /></Field>
 						</div>

@@ -2183,8 +2183,9 @@ def tracks_apply(body: dict) -> dict:
 		if before and before != rel['id']:
 			prev_vals.update(release_level(before))
 		a['DISCOGS_RELEASE_ID'] = [rel['id']]
-		if not tag(a.tags, 'CATALOGNUMBER_OVERRIDE'):
-			lead(a, 'CATALOGNUMBER', rel['catno'], *CATALOG_KEYS[1:])
+		lead(a, 'CATALOGNUMBER', rel['catno'], *CATALOG_KEYS[1:])
+		if 'CATALOGNUMBER_OVERRIDE' in a.tags:  # legacy, ADR 0119
+			del a.tags['CATALOGNUMBER_OVERRIDE']
 		if not tag(a.tags, 'ALBUM_FORMAT_OVERRIDE'):
 			lead(a, 'ALBUM_FORMAT', release_format(raw_releases[rel['id']]))
 		if with_titles:
@@ -2783,14 +2784,12 @@ ALBUM_FIELDS = {
 	'ALBUM_TITLE_OVERRIDE': ('ALBUM',),
 	'ALBUM_FORMAT': ('ALBUM_FORMAT_OVERRIDE',),  # a plain field (ADR 0097); the override is legacy
 	'ALBUM_EDITION': (),
-	'CATALOGNUMBER_OVERRIDE': CATALOG_KEYS,
 	'MUSICBRAINZ_ALBUMID': ('MUSICBRAINZ ALBUM ID',),
 	'ALBUMARTISTSORT': (),  # user-owned, filled from MusicBrainz when empty (ADR 0112)
 }
 OVERRIDES = {
 	'ALBUM_ARTIST_OVERRIDE': 'ALBUMARTIST',
 	'ALBUM_TITLE_OVERRIDE': 'ALBUM',
-	'CATALOGNUMBER_OVERRIDE': 'CATALOGNUMBER',
 }
 # Tags the Discogs tags step writes (pipeline/fixtags.py; tests/test_tag_contract.py keeps both in line); shown read-only.
 DISCOGS_FIXED = (
@@ -2965,7 +2964,7 @@ def write_album_fields(album: Path, fields: dict) -> bool:
 		k in fields
 		and str(fields[k]).strip()
 		!= (tag(first, k) if k in OVERRIDES else tag(first, k, *ALBUM_FIELDS[k]))
-		for k in ('ALBUM_EDITION', 'ALBUM_FORMAT', 'CATALOGNUMBER_OVERRIDE')
+		for k in ('ALBUM_EDITION', 'ALBUM_FORMAT')
 	)
 	for f in files:
 		a = open_audio(f)
@@ -2983,10 +2982,6 @@ def write_album_fields(album: Path, fields: dict) -> bool:
 					]  # the typed value replaces a legacy override (ADR 0097)
 				if key in OVERRIDES:
 					a[OVERRIDES[key]] = [value]
-					if key == 'CATALOGNUMBER_OVERRIDE':
-						for k in CATALOG_KEYS[1:]:  # one spelling only
-							if k in a.tags:
-								del a.tags[k]
 			elif key in OVERRIDES:
 				if key in a.tags:
 					del a.tags[key]

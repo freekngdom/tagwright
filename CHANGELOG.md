@@ -4,6 +4,10 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ## Unreleased
 
+### Changed
+
+- The **catalogue number** has no override any more: a Discogs assignment always writes the release's number, and the Tag Editor shows it as a read-only **Catalog #**. The old override field kept a wrong value across assignments (four DCC Gold Discs got "DCC 24 KT Gold Disc" as their catalogue number); text like that belongs in Album Format or Album Edition [0119].
+
 ### Fixed
 
 - Opening the tag editor again on an album fills an empty Sort Album Artist and offers the MusicBrainz sort name (Use it) again. Before, only the first opening did, until the page was reloaded [0117, 0118].

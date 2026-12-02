@@ -66,7 +66,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0077](0077-library-as-csv-for-other-programs.md) | The library as CSV for other programs (`/api/library/albums.csv`) | Accepted |
 | [0078](0078-musicbrainz-track-assignment-and-import-song-titles.md) | MusicBrainz track assignment and the "Import song titles" checkbox in both dialogs | Accepted |
 | [0079](0079-discogs-assignment-sets-the-album-artist.md) | ALBUMARTIST is a Discogs tag (assignment and Run fixes); the override is the exception | Accepted |
-| [0080](0080-discogs-leads-album-level-tags.md) | Discogs leads CATALOGNUMBER, ALBUM_FORMAT and the credits (overrides keep manual values); ARTIST goes with the title | Accepted (format override superseded by 0097; joined ARTIST: 0100) |
+| [0080](0080-discogs-leads-album-level-tags.md) | Discogs leads CATALOGNUMBER, ALBUM_FORMAT and the credits (overrides keep manual values); ARTIST goes with the title | Accepted (format override superseded by 0097, catalogue number override by 0119; joined ARTIST: 0100) |
 | [0081](0081-subtitle-dividers-in-track-lists.md) | Disc subtitles are dividers in the track lists (Tag Editor first, then the import dialogs) | Accepted (in part: 0102, 0106) |
 | [0082](0082-in-your-library-box.md) | "In your library" box: other versions of the album's Discogs master (`/api/library/versions`) | Accepted |
 | [0083](0083-inspector-note-boxes-and-year-mismatch.md) | One style for the inspector's note boxes (types, symbols, buttons); a year mismatch Discogs/MusicBrainz stops the move | Accepted |
@@ -104,6 +104,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0116](0116-sort-artist-checked-on-every-scan.md) | Missing or different sort artists show up on every scan as optional items | Accepted (tag editor refresh: 0117) |
 | [0117](0117-sort-artist-lookup-and-unsaved-marker.md) | A light sort-artist lookup in the tag editor, and an unsaved-changes marker in its footer | Accepted |
 | [0118](0118-offer-the-musicbrainz-sort-name.md) | The tag editor offers the known MusicBrainz sort name under Sort Album Artist (Use it) | Accepted |
+| [0119](0119-catalogue-number-has-no-override.md) | The catalogue number is led by Discogs and has no override; the Album tab shows it read-only | Accepted |
 
 ## History: superseded ADRs
 
@@ -157,7 +158,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Move to ingest | 0011, 0091 |
 | Discogs search, track assignment, filled tags, re-assignment | 0053, 0089, 0100 (artists, credits, legacy tags), 0101 (disc and track from positions), 0102 (one track on several discs) |
 | MusicBrainz search, MusicBrainz tags | 0023, 0078, 0112, 0116 |
-| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0112 (Sort Album Artist), 0117 (sort lookup, unsaved marker), 0118 (Use it) |
+| tag editor, override pencils, which tags are editable | 0014, 0097 (Album Format), 0119 (Catalog # read-only), 0112 (Sort Album Artist), 0117 (sort lookup, unsaved marker), 0118 (Use it) |
 | play button, track edit dialog, lyrics editing | 0015, 0021 (artist field, lrclib search) |
 | cover display, size warning, cover upload | 0016, 0090 |
 | cover delete | 0024, 0090 |
