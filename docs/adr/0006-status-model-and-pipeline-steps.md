@@ -70,7 +70,7 @@ Adding a rule here means adding it to `album_issues()` and this table. A check t
 
 ### Displayed values
 
-Album DR is `ALBUM_DR`, falling back to the rounded mean of the track `DYNAMIC_RANGE` values. Artist is `ALBUMARTIST`, else `ARTIST`. "New folder" shows the bliss library path `<album artist>/<album [version]>` for information only; Tagwright does not rename album folders ([0010](0010-bliss-file-naming.md)).
+Album DR is `ALBUM_DR` (the fallback to the track mean was removed: [0121](0121-album-dr-is-a-tag-and-keeps-version-current.md)). Artist is `ALBUMARTIST`, else `ARTIST`. "New folder" shows the bliss library path `<album artist>/<album [version]>` for information only; Tagwright does not rename album folders ([0010](0010-bliss-file-naming.md)).
 
 ### Scan cache
 

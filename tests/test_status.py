@@ -222,3 +222,32 @@ def test_the_summary_carries_country_and_media(album: Path) -> None:
 		a.save()
 	s = tagwright.summarize(album)
 	assert (s['country'], s['media']) == ('UK', 'SACD')  # the Discogs-owned tag leads
+
+
+def test_a_version_with_another_dr_than_album_dr_reopens_the_tags_step(album: Path) -> None:
+	"""VERSION shows DR10 but the DR step has measured 13 since (ADR 0121)."""
+	set_tag(album, 'ALBUM_DR', '13')
+	s = tagwright.summarize(album)
+	assert {name: ok for name, ok in done(s).items() if not ok} == {'Tags and cover': False}
+	assert [m['label'] for m in s['missing']] == ['Tags incomplete']
+
+
+def test_album_dr_without_dr_in_version_reopens_the_tags_step(album: Path) -> None:
+	set_tag(album, 'VERSION', '2020 CD (TST-001)')
+	assert not done(tagwright.summarize(album))['Tags and cover']
+
+
+def test_a_dr_in_version_without_album_dr_reopens_the_tags_step(album: Path) -> None:
+	set_tag(album, 'ALBUM_DR', None)
+	assert not done(tagwright.summarize(album))['Tags and cover']
+
+
+def test_no_dr_anywhere_is_consistent(album: Path) -> None:
+	set_tag(album, 'ALBUM_DR', None)
+	set_tag(album, 'VERSION', '2020 CD (TST-001)')
+	assert done(tagwright.summarize(album))['Tags and cover']
+
+
+def test_the_album_dr_shown_is_the_tag_never_a_mean_of_the_tracks(album: Path) -> None:
+	set_tag(album, 'ALBUM_DR', None)
+	assert tagwright.summarize(album)['dr'] == ''

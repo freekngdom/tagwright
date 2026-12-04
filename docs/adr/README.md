@@ -40,9 +40,9 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0042](0042-covers-are-scaled-on-upload.md) | A dropped or fetched cover is scaled to the limit at once | Accepted |
 | [0044](0044-lrclib-application-id-no-key-setting.md) | lrclib.net is reached with the application ID; no key setting | Accepted |
 | [0045](0045-folders-from-the-environment-only.md) | Staging and library folders come from the environment only; Settings shows their host paths | Accepted |
-| [0051](0051-run-a-single-pipeline-step.md) | A double click on a pipeline step runs only that step | Accepted |
+| [0051](0051-run-a-single-pipeline-step.md) | A double click on a pipeline step runs only that step | Accepted (a DR run that changes `ALBUM_DR` also runs Tags: 0121) |
 | [0053](0053-discogs-search-and-assignment-consolidated.md) | Discogs release search and track assignment (consolidated: 0013, 0043, 0046, 0047, 0048, 0052) | Accepted (artist and credit rows: 0100; positions: 0101; one track on several discs: 0102; 0106; scoring: 0109) |
-| [0054](0054-album-status-and-steps-consolidated.md) | Album status, pipeline steps and issue lines (consolidated: 0006, 0039, 0049, 0050) | Accepted |
+| [0054](0054-album-status-and-steps-consolidated.md) | Album status, pipeline steps and issue lines (consolidated: 0006, 0039, 0049, 0050) | Accepted (album DR has no track-mean fallback; stale `VERSION` DR: 0121) |
 | [0055](0055-no-default-paths.md) | No default paths: staging, library and data folders must be set | Accepted |
 | [0056](0056-cover-controls-in-one-menu.md) | Cover controls in one menu, with the size warning on the cover | Accepted |
 | [0057](0057-tag-editor-tabs-and-other-tags.md) | Tag editor tabs: Discogs and MusicBrainz apart, and an Other tab with the remaining tags | Accepted |
@@ -106,6 +106,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0118](0118-offer-the-musicbrainz-sort-name.md) | The tag editor offers the known MusicBrainz sort name under Sort Album Artist (Use it) | Accepted |
 | [0119](0119-catalogue-number-has-no-override.md) | The catalogue number is led by Discogs and has no override; the Album tab shows it read-only | Accepted |
 | [0120](0120-lyrics-step-searches-for-synced-lyrics.md) | The lyrics step searches lrclib for synced lyrics when the exact lookup has none | Accepted |
+| [0121](0121-album-dr-is-a-tag-and-keeps-version-current.md) | Album DR is shown only from `ALBUM_DR`; a changed `ALBUM_DR` refreshes `VERSION` and a stale one is an open item | Accepted |
 
 ## History: superseded ADRs
 

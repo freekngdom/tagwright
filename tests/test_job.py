@@ -20,6 +20,7 @@ DONE_TAGS = {
 	'DYNAMIC_RANGE': '10',
 	'REPLAYGAIN_ALBUM_GAIN': '-6.00 dB',
 	'ACOUSTID_FINGERPRINT': 'AQAA',
+	'ALBUM_DR': '10',
 	'VERSION': '2020 DR10 CD (TST-001)',
 }
 
@@ -466,3 +467,43 @@ def test_audio_steps_run_on_an_album_that_needs_input_the_others_do_not(
 	assert ran == ['dr']
 	assert client.post('/api/run', json={'path': str(album), 'step': 'Lyrics'}).status_code == 409
 	assert client.post('/api/run', json={'path': str(album)}).status_code == 409
+
+
+def test_a_dr_run_that_changes_album_dr_refreshes_the_discogs_tags(
+	client: TestClient, make_flac: MakeFlac, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	"""VERSION holds the album DR and only the Tags step writes it (ADR 0121)."""
+	folder = open_album(make_flac)
+	ran: list[str] = []
+
+	def dr_step(album: Path, ctx: Context) -> None:
+		ran.append('Dynamic range')
+		for f in tagwright.flacs(album):
+			a = FLAC(f)
+			a['ALBUM_DR'] = ['13']
+			a.save()
+
+	def tags_step(album: Path, ctx: Context) -> None:
+		ran.append('Discogs tags')
+
+	use_steps(monkeypatch, ('Dynamic range', dr_step), ('Discogs tags', tags_step))
+	assert client.post('/api/run', json={'path': str(folder), 'step': 'Dynamic range'}).json()['ok']
+	job = wait_for_end(client)
+	assert ran == ['Dynamic range', 'Discogs tags']
+	assert any('ALBUM_DR changed' in x for x in job['lines'])
+	assert '-- rename files' in job['lines']  # a Tags run ends with the rename (ADR 0051)
+
+
+def test_a_dr_run_that_leaves_album_dr_alone_does_not_run_the_tags_step(
+	client: TestClient, make_flac: MakeFlac, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	folder = open_album(make_flac)
+	ran: list[str] = []
+	use_steps(
+		monkeypatch,
+		('Dynamic range', lambda album, ctx: ran.append('Dynamic range')),
+		('Discogs tags', lambda album, ctx: ran.append('Discogs tags')),
+	)
+	client.post('/api/run', json={'path': str(folder), 'step': 'Dynamic range'})
+	wait_for_end(client)
+	assert ran == ['Dynamic range']

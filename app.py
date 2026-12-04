@@ -183,10 +183,27 @@ def lyric_kind(t: Tags) -> str:
 	return 'lrc' if SYNCED_RE.search(ly) else 'txt'
 
 
-def track_dr_mean(tags: list[Tags]) -> str:
-	"""Album DR fallback: mean of the per-track DYNAMIC_RANGE tags."""
-	vals = [int(v) for t in tags if (v := tag(t, 'DYNAMIC_RANGE')).isdigit() and int(v) > 0]
-	return str(round(sum(vals) / len(vals))).zfill(2) if vals else ''
+VERSION_DR_RE = re.compile(r'^(?:\d{4} )?DR(\d+)\b')
+
+
+def version_dr_ok(t: Tags) -> bool:
+	"""VERSION carries the album DR (`2010 DR13 CD`); it is current when its DR<xx> equals ALBUM_DR, and when
+	neither has a DR. A track without VERSION is not judged here (the required-tags check reports it) (ADR 0121)."""
+	version = tag(t, 'VERSION')
+	if not version:
+		return True
+	album_dr = tag(t, 'ALBUM_DR')
+	shown = VERSION_DR_RE.match(version)
+	expected = int(album_dr) if album_dr.isdigit() else None
+	return (int(shown.group(1)) if shown else None) == expected
+
+
+def album_dr_of(album: Path) -> str:
+	"""ALBUM_DR of the album's first file, '' when unset or unreadable (to see whether the DR step changed it)."""
+	try:
+		return tag(open_audio(flacs(album)[0]).tags, 'ALBUM_DR')
+	except OSError, IndexError:
+		return ''
 
 
 def rate_bits(info: object) -> str:
@@ -218,6 +235,7 @@ def track_files(
 			and all(tag(t, *k) for k in REQUIRED_TAGS)
 			and bool(tag(t, 'DATE', 'YEAR'))
 			and bool(tag(t, 'VERSION'))
+			and version_dr_ok(t)
 		)
 		out.append(
 			{
@@ -404,7 +422,7 @@ def summarize(album: Path) -> dict:
 		('Dynamic range', have('DYNAMIC_RANGE')),
 		('ReplayGain', have('REPLAYGAIN_ALBUM_GAIN')),
 		('Fingerprints', have('ACOUSTID_FINGERPRINT', 'ACOUSTID FINGERPRINT')),
-		('Tags and cover', bool(did) and req),
+		('Tags and cover', bool(did) and req and all(version_dr_ok(t) for t in tags)),
 		('Lyrics', mis == 0),
 		(
 			'Filenames',
@@ -414,7 +432,7 @@ def summarize(album: Path) -> dict:
 		),  # None (not ready) never equals a name
 	]
 	out.update(
-		dr=tag(t0, 'ALBUM_DR') or track_dr_mean(tags),
+		dr=tag(t0, 'ALBUM_DR'),
 		files=track_files(
 			album,
 			files,
@@ -1038,9 +1056,20 @@ def runner(path: Path, ctx: Context, only: str = '') -> int:
 	log.info('job started: %s%s', path.name, f' (step {only})' if only else '')
 	try:
 		steps = only_steps(*PIPELINE_OF[only]) if only else None
+		dr_before = album_dr_of(path) if only == 'Dynamic range' else ''
 		ok = run_album(
 			path, ctx, steps, on_step=lambda name: job.update(step=UI_STEP.get(name, ''))
 		)
+		if only == 'Dynamic range' and ok and album_dr_of(path) != dr_before:
+			# VERSION holds the album DR and only the Tags step writes it (ADR 0121)
+			job['lines'].append('-- ALBUM_DR changed: refreshing the Discogs tags (VERSION)')
+			only = 'Tags and cover'
+			ok = run_album(
+				path,
+				ctx,
+				only_steps(*PIPELINE_OF[only]),
+				on_step=lambda name: job.update(step=UI_STEP.get(name, '')),
+			)
 	except Stopped:
 		job['lines'].append('-- stopped by user')
 		log.info('job stopped: %s', path.name)
