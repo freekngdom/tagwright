@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["fastapi", "uvicorn", "mutagen", "python-slugify", "unidecode", "pathvalidate", "pillow"]
+# dependencies = ["fastapi", "opentelemetry-api<1.46", "uvicorn", "mutagen", "python-slugify", "unidecode", "pathvalidate", "pillow"]
 # ///
 """Tagwright: web UI and the fix pipeline for FLAC albums (the pipeline is the package pipeline/).
 
