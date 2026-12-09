@@ -250,12 +250,12 @@ export default function Page() {
 	return (
 		<JobRunning.Provider value={job.state === 'running'}>
 		<div className="flex h-screen flex-col overflow-hidden bg-[#f1f4f9] text-[14px] text-slate-900">
-			<header className="flex h-14 shrink-0 items-center gap-1 border-b border-slate-200 bg-[#e9edf3] pl-4">
+			<header className="flex h-14 w-full min-w-0 shrink-0 items-center gap-1 border-b border-slate-200 bg-[#e9edf3] pl-2 sm:pl-4">
 				<div className="hidden items-center gap-2 font-serif min-[1800px]:flex text-xl font-semibold tracking-tight">
 					{/* eslint-disable-next-line @next/next/no-img-element */}
 					<img src="/static/icon.svg" alt="" className="size-8 shrink-0" />
 				</div>
-				<nav className="flex shrink-0 items-center gap-1">
+				<nav className="flex min-w-0 shrink items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 					{FILTERS.map(f => (
 						<button key={f.id} onClick={() => { if (filter === f.id) cycleSort(); else setFilter(f.id); setTableSort(null) }} title={filter === f.id ? `Sorted by ${SORT_NAMES[sort]}; click again to change` : undefined} className={`flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-medium ${filter === f.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
 						{f.label}<span className="font-normal text-slate-400">{count(f.id)}</span>
@@ -282,11 +282,11 @@ export default function Page() {
 					</div>
 				</div>
 				</div>
-				<div className="ml-1 flex h-full w-[600px] shrink-0 items-center gap-2 border-l px-4 text-[15px] min-[1600px]:w-[720px]">
+				<div className="ml-1 flex h-full min-w-0 flex-1 items-center gap-2 border-l px-2 text-[15px] sm:px-4 lg:w-[600px] lg:flex-none lg:shrink-0 2xl:w-[720px]">
 					<LibraryIndicator st={lib.st} open={() => setDlg({ kind: 'library' })} />
 					<div className="h-8 w-px shrink-0 bg-slate-300" />
 					<span className={`size-2 shrink-0 rounded-full ${job.state === 'running' ? 'animate-pulse bg-sky-500' : job.state === 'failed' ? 'bg-rose-500' : job.state === 'stopped' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
-					<div className="min-w-0 flex-1 leading-tight">
+					<div className="min-w-0 flex-1 leading-tight max-[480px]:hidden">
 						<div className="font-medium">Pipeline</div>
 						<div className="truncate text-slate-500">
 							{job.state === 'running' ? `Running: ${title(albums.find(x => x.path === job.path) || ({ name: '…' } as Album))}${job.queue.length ? ` (+${job.queue.length} queued)` : ''}` : job.state === 'failed' ? 'Last run failed' : job.state === 'stopped' ? 'Last run stopped' : 'Idle'}
@@ -303,7 +303,7 @@ export default function Page() {
 				</div>
 			</header>
 			<div className="flex min-h-0 flex-1">
-			<main className={`min-w-0 flex-1 overflow-auto ${view === 'cards' ? 'p-8' : ''}`}>
+			<main className={`min-w-0 flex-1 overflow-auto ${view === 'cards' ? 'p-3 sm:p-8' : ''}`}>
 				{shown.length ? (
 					view === 'cards' ? (
 					<div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] items-start gap-5">
@@ -371,11 +371,17 @@ export default function Page() {
 					</div>
 				) : <div className="py-16 text-center text-slate-500">{q.trim() ? `No albums match “${q.trim()}”.` : 'No albums match.'}</div>}
 			</main>
-			<aside className="w-[600px] shrink-0 overflow-y-auto border-l bg-white min-[1600px]:w-[720px]">
+			<aside className={`${a ? 'fixed inset-0 z-40 shadow-2xl' : 'hidden'} overflow-y-auto border-l bg-white lg:static lg:block lg:w-[600px] lg:shrink-0 lg:shadow-none 2xl:w-[720px]`}>
 				{a ? (
+					<>
+					<div className="sticky top-0 z-10 flex items-center gap-2 border-b bg-white px-3 py-2 lg:hidden">
+						<button onClick={() => setSelected(null)} className="flex h-11 shrink-0 items-center rounded-full border border-slate-300 px-4 text-sm font-medium">← Albums</button>
+						<span className="min-w-0 flex-1 truncate text-sm font-medium">{title(a)}</span>
+					</div>
 					<Inspector key={a.path} a={a} job={job} working={working?.path === a.path ? working.steps : undefined} log={log} inLibrary={area === 'library'} refresh={() => refreshOne(a.path)} run={run} move={() => { setCerr(''); setDlg({ kind: 'move' }) }}
 						openEditor={tab => setTagTab(tab)} openAlbum={() => setDlg({ kind: 'album' })} openDiscogs={() => setDlg({ kind: 'discogs' })} openMb={() => setDlg({ kind: 'mb' })}
 						openLyrics={file => setDlg({ kind: 'lyrics', file, path: a.path })} playing={playing} play={play} delCover={() => { setCerr(''); setDlg({ kind: 'cover' }) }} delArtwork={delCover} putCover={putCover} coverBusy={coverBusy === a.path} coverTick={coverTick} coverDisc={coverDisc} setCoverDisc={d => setDiscSel(d === undefined ? null : { path: a.path, disc: d })} />
+					</>
 				) : <div className="p-6 text-slate-500">Select an album.</div>}
 			</aside>
 			</div>
