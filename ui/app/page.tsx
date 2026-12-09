@@ -257,12 +257,12 @@ export default function Page() {
 				</div>
 				<nav className="flex min-w-0 shrink items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 					{FILTERS.map(f => (
-						<button key={f.id} onClick={() => { if (filter === f.id) cycleSort(); else setFilter(f.id); setTableSort(null) }} title={filter === f.id ? `Sorted by ${SORT_NAMES[sort]}; click again to change` : undefined} className={`flex h-9 items-center gap-1 rounded-full px-2 text-[13px] font-medium ${filter === f.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
+						<button key={f.id} onClick={() => { if (filter === f.id) cycleSort(); else setFilter(f.id); setTableSort(null) }} title={filter === f.id ? `Sorted by ${SORT_NAMES[sort]}; click again to change` : undefined} className={`flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 text-[13px] font-medium ${filter === f.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>
 						{f.label}<span className="font-normal text-slate-400">{count(f.id)}</span>
 					</button>
 				))}
 				</nav>
-				<div className="relative ml-auto flex min-w-0 shrink items-center gap-1">
+				<div className="relative ml-auto flex min-w-0 shrink-0 items-center gap-1">
 				<button role="switch" aria-checked={area === 'library'} aria-label="Folder: staging or library" onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium">
 					<span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${area === 'library' ? 'bg-slate-700' : 'bg-slate-300'}`}>
 						<span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${area === 'library' ? 'left-[1.125rem]' : 'left-0.5'}`} />
@@ -284,7 +284,7 @@ export default function Page() {
 				</div>
 				<div className="ml-1 flex h-full min-w-0 flex-1 items-center gap-2 border-l px-2 text-[15px] sm:px-4 lg:w-[600px] lg:flex-none lg:shrink-0 2xl:w-[720px]">
 					<LibraryIndicator st={lib.st} open={() => setDlg({ kind: 'library' })} />
-					<div className="h-8 w-px shrink-0 bg-slate-300" />
+					<div className="h-8 w-px shrink-0 bg-slate-300 max-[480px]:hidden" />
 					<span className={`size-2 shrink-0 rounded-full ${job.state === 'running' ? 'animate-pulse bg-sky-500' : job.state === 'failed' ? 'bg-rose-500' : job.state === 'stopped' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
 					<div className="min-w-0 flex-1 leading-tight max-[480px]:hidden">
 						<div className="font-medium">Pipeline</div>
