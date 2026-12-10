@@ -221,14 +221,16 @@ function TagRows({ tags }: { tags: Record<string, string[]> }) {
 	const rows = tagEntries(tags)
 	if (!rows.length) return null
 	return (
-		<dl className="space-y-0.5 text-xs leading-relaxed">
-			{rows.map(([k, v]) => (
-				<div key={k} className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-2 max-[420px]:grid-cols-[7.5rem_minmax(0,1fr)]">
-					<dt className="truncate font-mono text-[11px] font-medium uppercase tracking-wide text-slate-500" title={k}>{k}</dt>
-					<dd className="min-w-0 break-words">{v.join(', ')}</dd>
-				</div>
-			))}
-		</dl>
+		<div className="overflow-x-auto pb-0.5">
+			<dl className="w-max min-w-full space-y-0.5 text-xs leading-relaxed">
+				{rows.map(([k, v]) => (
+					<div key={k} className="flex items-baseline gap-3 whitespace-nowrap">
+						<dt className="shrink-0 font-mono text-[11px] font-medium uppercase tracking-wide text-slate-500" title={k}>{k}</dt>
+						<dd className="whitespace-nowrap">{v.join(', ')}</dd>
+					</div>
+				))}
+			</dl>
+		</div>
 	)
 }
 

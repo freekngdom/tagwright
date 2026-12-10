@@ -17,7 +17,8 @@ fixed for the assign-tracks table.
 
 - **Each file is a stacked block at every width**: the relative path (full
   width, wrapping) with its match badge on the same row, then the tags as
-  key/value rows (key left, value right, one row per tag), then the move
+  key/value rows (full key left, value right, one row per tag, values never
+  wrapped — long values scroll sideways inside the box), then the move
   target (`→ <path>` or "Stays in place"). This supersedes the first cut,
   which stacked only below `sm` and kept a desktop table whose inline tag
   blob was just as unreadable.
