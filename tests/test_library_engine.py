@@ -520,7 +520,8 @@ class TestWatcher:
 		assert p['album_dir'] == 'The_Example_Band/An_Example_Album_2024_Remaster'
 		assert [f['name'] for f in p['files']] == [
 			'Disc 1/01_01_Example_Song.flac',
-			'Disc 2/02_01_Second_Song.flac',
+			'Disc 1/01_02_Second_Song.flac',
+			'Disc 2/02_01_Third_Song.flac',
 		]
 
 	def test_the_plan_agrees_with_the_planner_module(

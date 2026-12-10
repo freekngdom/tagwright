@@ -46,12 +46,16 @@ def _example_items() -> list[Item]:
 	}
 	return [
 		Item(
-			PurePosixPath('example/disc1.flac'),
+			PurePosixPath('example/disc1track1.flac'),
 			{**base, 'DISCNUMBER': '1', 'TRACKNUMBER': '1', 'TITLE': 'Example Song'},
 		),
 		Item(
-			PurePosixPath('example/disc2.flac'),
-			{**base, 'DISCNUMBER': '2', 'TRACKNUMBER': '1', 'TITLE': 'Second Song'},
+			PurePosixPath('example/disc1track2.flac'),
+			{**base, 'DISCNUMBER': '1', 'TRACKNUMBER': '2', 'TITLE': 'Second Song'},
+		),
+		Item(
+			PurePosixPath('example/disc2track1.flac'),
+			{**base, 'DISCNUMBER': '2', 'TRACKNUMBER': '1', 'TITLE': 'Third Song'},
 		),
 	]
 

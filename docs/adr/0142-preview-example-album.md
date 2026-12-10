@@ -15,8 +15,9 @@ exactly the moment a layout is being chosen for the first time.
 ## Decision
 
 - **When the library index holds no items, the preview renders a
-  synthetic example album instead**: two files of a made-up two-disc
-  album whose tags cover the whole palette. The example is labelled
+  synthetic example album instead**: three files of a made-up two-disc
+  album (tracks 1–2 on disc 1, track 1 on disc 2) whose tags cover the
+  whole palette. The example is labelled
   "Example" in the preview header, and a disc folder appears whenever
   the template has one. Real albums, when any exist, are always
   preferred — the example is only the empty-library fallback.
