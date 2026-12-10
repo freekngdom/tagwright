@@ -15,10 +15,12 @@ fixed for the assign-tracks table.
 
 ## Decision
 
-- **Below `sm` each file is a stacked block**: the relative path (full
-  width, wrapping) with its match badge on the same row, then the human
-  tags, then the move target (`→ <path>` or "Stays in place"). The
-  desktop table is unchanged.
+- **Each file is a stacked block at every width**: the relative path (full
+  width, wrapping) with its match badge on the same row, then the tags as
+  key/value rows (key left, value right, one row per tag), then the move
+  target (`→ <path>` or "Stays in place"). This supersedes the first cut,
+  which stacked only below `sm` and kept a desktop table whose inline tag
+  blob was just as unreadable.
 - **The fingerprint value is hidden from the tag listing** at every
   width: it is still written on apply, but a 3KB base64 blob is neither
   reviewable nor informative in the plan view.
@@ -26,7 +28,7 @@ fixed for the assign-tracks table.
 ## Consequences
 
 - The identify review — the one dialog a user must actually read before
-  writing tags — is legible one-handed on a phone, including the drawer
-  album that motivated the fingerprint path.
-- The mobile and desktop presentations are duplicate markup over the
-  same plan data; they must stay in sync when the plan shape changes.
+  writing tags — is legible one-handed on a phone and scannable on
+  desktop, including the drawer album that motivated the fingerprint path.
+- One markup path serves both widths, so the presentation cannot drift;
+  a long plan scrolls inside its capped box as before.

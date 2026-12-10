@@ -207,11 +207,29 @@ function TitlesHint({ on }: { on: boolean }) {
 
 const HIDDEN_TAG_KEYS = new Set(['ACOUSTID_FINGERPRINT', 'ACOUSTID FINGERPRINT'])
 
+function tagEntries(tags: Record<string, string[]>): [string, string[]][] {
+	return Object.entries(tags).filter(([k, v]) => v.length && !HIDDEN_TAG_KEYS.has(k))
+}
+
 function tagText(tags: Record<string, string[]>): string {
-	return Object.entries(tags)
-		.filter(([k, v]) => v.length && !HIDDEN_TAG_KEYS.has(k))
+	return tagEntries(tags)
 		.map(([k, v]) => `${k}: ${v.join(', ')}`)
 		.join(' · ')
+}
+
+function TagRows({ tags }: { tags: Record<string, string[]> }) {
+	const rows = tagEntries(tags)
+	if (!rows.length) return null
+	return (
+		<dl className="space-y-0.5 text-xs leading-relaxed">
+			{rows.map(([k, v]) => (
+				<div key={k} className="grid grid-cols-[10rem_minmax(0,1fr)] gap-x-2 max-[420px]:grid-cols-[7.5rem_minmax(0,1fr)]">
+					<dt className="truncate font-mono text-[11px] font-medium uppercase tracking-wide text-slate-500" title={k}>{k}</dt>
+					<dd className="min-w-0 break-words">{v.join(', ')}</dd>
+				</div>
+			))}
+		</dl>
+	)
 }
 
 function MatchBadge({ method, score }: { method: string; score: number | null }) {
@@ -300,44 +318,24 @@ export function IdentifyDialog({ a, onClose, done }: { a: Album | null; onClose:
 								{skipped > 0 && <p className="mb-2 text-xs text-amber-700">{skipped} file{skipped === 1 ? ' is' : 's are'} unmatched and will be left untouched.</p>}
 								{moves.length > 0 && <p className="mb-2 text-xs text-slate-500">{moves.length} file{moves.length === 1 ? '' : 's'} will move into the organized layout.</p>}
 								<div className="max-h-[50vh] overflow-y-auto rounded-lg border">
-									{/* Mobile: stacked cards — the four-column table crushed paths and tag blobs unreadably (ADR 0131). */}
-									<div className="divide-y sm:hidden">
+									{/* One stacked layout at every width (ADR 0131): the four-column table crushed paths on phones, and separate mobile/desktop markup drifted. */}
+									<div className="divide-y">
 										{plan.files.map((f, i) => {
 											const dry = preview?.results?.[i]
 											const failed = dry?.result === 'FAIL'
-											const tags = tagText(f.tags)
 											return (
 												<div key={f.path + i} className={`space-y-1.5 px-3 py-2.5 ${f.method === 'unmatched' ? 'text-slate-400' : ''} ${failed ? 'bg-rose-50' : ''}`}>
 													<div className="flex items-start justify-between gap-2">
 														<span className="min-w-0 break-all font-mono text-xs" title={f.relative}>{f.relative}</span>
 														<MatchBadge method={f.method} score={f.score} />
 													</div>
-													{f.method !== 'unmatched' && tags && <p className="break-words text-xs leading-relaxed">{tags}</p>}
+													{f.method !== 'unmatched' && <TagRows tags={f.tags} />}
 													{f.method !== 'unmatched' && <p className="break-all font-mono text-[11px] text-slate-500">{f.target === f.relative ? 'Stays in place' : `→ ${f.target}`}</p>}
 													{failed && dry?.error && <p className="break-all text-xs text-rose-700">{dry.error}</p>}
 												</div>
 											)
 										})}
 									</div>
-									<table className="hidden w-full text-sm sm:table">
-										<thead className="sticky top-0 bg-white text-left text-xs text-slate-500">
-											<tr><th className="px-2 py-1">File</th><th className="px-2 py-1">Match</th><th className="px-2 py-1">Tags to write</th><th className="px-2 py-1">Move to</th></tr>
-										</thead>
-										<tbody>
-											{plan.files.map((f, i) => {
-												const dry = preview?.results?.[i]
-												const failed = dry?.result === 'FAIL'
-												return (
-													<tr key={f.path + i} className={`border-t align-top ${f.method === 'unmatched' ? 'text-slate-400' : ''} ${failed ? 'bg-rose-50' : ''}`}>
-														<td className="max-w-56 break-all px-2 py-1 font-mono text-xs">{f.relative}{failed && dry?.error ? <span className="mt-0.5 block font-sans text-rose-700">{dry.error}</span> : null}</td>
-														<td className="whitespace-nowrap px-2 py-1"><MatchBadge method={f.method} score={f.score} /></td>
-														<td className="px-2 py-1 text-xs">{f.method === 'unmatched' ? '—' : tagText(f.tags)}</td>
-														<td className="max-w-56 break-all px-2 py-1 font-mono text-xs">{f.method === 'unmatched' ? 'stays' : f.target === f.relative ? 'stays' : f.target}</td>
-													</tr>
-												)
-											})}
-										</tbody>
-									</table>
 								</div>
 								{preview && !applying && <p className="mt-2 text-xs text-slate-500">Dry-run: {preview.failures ? `${preview.failures} problem${preview.failures === 1 ? '' : 's'}` : 'no problems'} — applying writes only the matched files above.</p>}
 								{preview?.results?.some(r => r.result === 'FAIL') && (
