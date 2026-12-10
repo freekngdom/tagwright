@@ -467,8 +467,8 @@ export function Inspector(p: Props) {
 			{a.issues.map(i => (
 				<NoteBox key={i.text} tone={i.level === 'error' ? 'error' : i.level === 'info' ? 'info' : 'warn'} label={i.level === 'error' ? 'Problem' : i.level === 'info' ? 'Note' : 'Warning'}
 					action={i.action && (
-						<Button size="xs" variant="outline" onClick={() => ({ search: p.openDiscogs, album: () => p.openEditor('album'), tracks: () => p.openEditor('tracks'), cover: () => fileRef.current?.click() } as Record<string, () => void>)[i.action!]()}>
-							{{ search: 'Search', album: 'Tag Editor', tracks: 'Tag Editor', cover: 'Upload' }[i.action]}
+						<Button size="xs" variant="outline" onClick={() => ({ search: p.openDiscogs, album: () => p.openEditor('album'), tracks: () => p.openEditor('tracks'), cover: () => void findArtwork('front') } as Record<string, () => void>)[i.action!]()}>
+							{{ search: 'Search', album: 'Tag Editor', tracks: 'Tag Editor', cover: 'Fix' }[i.action]}
 						</Button>
 					)}>
 					{i.text}
