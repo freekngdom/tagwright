@@ -18,7 +18,7 @@ type Shell = { open: boolean; onClose: () => void; title: React.ReactNode; wide?
 // True while a job runs; lets a dialog drop a stale 'a job is running' error once the job is over.
 export const JobRunning = createContext(false)
 
-export function Shell({ open, onClose, title, wide = 'sm:max-w-[40rem]', err, save, saveLabel = 'Save', saveDisabled, danger, cancelLabel = 'Cancel', children, header, dirty }: Shell) {
+export function Shell({ open, onClose, title, wide = 'sm:max-w-[40rem]', err, save, saveLabel = 'Save', saveDisabled, danger, cancelLabel = 'Cancel', onCancel, children, header, dirty }: Shell & { onCancel?: () => void }) {
 	const running = useContext(JobRunning)
 	if (err === 'a job is running' && !running) err = ''
 	return (
@@ -32,7 +32,7 @@ export function Shell({ open, onClose, title, wide = 'sm:max-w-[40rem]', err, sa
 				{err && <p className="mt-2 text-sm text-rose-600">{err}</p>}
 				<DialogFooter className="mt-4">
 					{dirty && <span className="mr-auto self-center text-sm font-medium text-amber-600">Unsaved changes: Save keeps them, Cancel discards them.</span>}
-					<Button variant="outline" size="sm" onClick={onClose}>{cancelLabel}</Button>
+					<Button variant="outline" size="sm" onClick={onCancel ?? onClose}>{cancelLabel}</Button>
 					{save && <Button size="sm" className={`${danger ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-slate-800 text-white hover:bg-slate-700'} ${dirty ? 'ring-2 ring-amber-400 ring-offset-2' : ''}`} disabled={saveDisabled} onClick={save}>{saveLabel}</Button>}
 				</DialogFooter>
 			</DialogContent>

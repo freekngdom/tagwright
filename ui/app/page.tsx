@@ -12,6 +12,7 @@ import { AlbumEdit, CleanupDialog, CoverDelete, JobRunning, LyricsEdit, Settings
 import { CopyBtn, CoverImg, IdBadge, Inspector } from '@/components/inspector'
 import { LibraryDialog, LibraryIndicator, useLibrary } from '@/components/library'
 import { DiscogsDialog, IdentifyDialog, MbDialog } from '@/components/releases'
+import { RunFixesDialog, isFixedAlbum } from '@/components/run-fixes'
 import { Album, Job, LogLine, MovePreview, STATUS, TrackFile, api, post, title } from '@/lib/api'
 
 const player = typeof Audio !== 'undefined' ? new Audio() : (null as unknown as HTMLAudioElement)
@@ -173,9 +174,21 @@ export default function Page() {
 	const cycleSort = () => { const n = SORT_KEYS[(SORT_KEYS.indexOf(sort) + 1) % SORT_KEYS.length]; setSort(n); toast(`Sorted by ${SORT_NAMES[n]}`) }
 	const run = async (step?: string) => {
 		if (!a) return
+		// An explicit double-click on one step is deliberate; a whole-pipeline rerun of a
+		// fixed album asks first (ADR 0130), through the shared dialog below.
+		if (!step && isFixedAlbum(a)) { setDlg({ kind: 'run-fixed' }); return }
 		try {
 			await post('/api/run', { paths: [a.path], ...(step ? { step } : {}) })
 			toast.success(step ? `Running ${step.replace(' and ', ' & ')} on ${title(a)}…` : `Running fixes on ${title(a)}…`)
+			setJob({ state: 'running', path: a.path, queue: [] }); tick()
+		} catch (e: any) { toast.error(e.message) }
+	}
+	const confirmRunFixed = async () => {
+		if (!a || job.state === 'running') return
+		setDlg(null)
+		try {
+			await post('/api/run', { paths: [a.path] })
+			toast.success(`Running fixes on ${title(a)}…`)
 			setJob({ state: 'running', path: a.path, queue: [] }); tick()
 		} catch (e: any) { toast.error(e.message) }
 	}
@@ -429,6 +442,9 @@ export default function Page() {
 			<DiscogsDialog a={dk === 'discogs' ? a : null} onClose={() => setDlg(null)} done={done} openIdentify={() => setDlg({ kind: 'identify' })} />
 			<MbDialog a={dk === 'mb' ? a : null} onClose={() => setDlg(null)} done={done} openIdentify={() => setDlg({ kind: 'identify' })} />
 			<IdentifyDialog a={dk === 'identify' ? a : null} onClose={() => setDlg(null)} done={done} />
+			{dk === 'run-fixed' && a && (
+				<RunFixesDialog album={a} running={job.state === 'running'} onClose={() => setDlg(null)} onCancel={() => setDlg(null)} onConfirm={() => void confirmRunFixed()} />
+			)}
 			<LibraryDialog open={dk === 'library'} onClose={() => setDlg(null)} st={lib.st} reload={lib.reload} />
 			<SettingsDialog open={dk === 'settings'} onClose={() => setDlg(null)} saved={async () => { setSelected(null); try { const r = await api('/api/settings'); libPath.current = r.output; offerDelete.current = !!r.delete_after_move } catch {} load('') }} />
 			<CleanupDialog path={dk === 'cleanup' ? dlg?.path ?? null : null} onClose={() => setDlg(null)} done={() => void load()} />
