@@ -1,6 +1,6 @@
 # ADR 0134: Optional chip groups in the layout template
 
-- **Status**: Accepted (the folder-level skip rule is superseded by [0135](0135-tap-cycle-and-invalid-optional-folder-levels.md))
+- **Status**: Accepted (the folder-level skip rule is superseded by [0135](0135-tap-cycle-and-invalid-optional-folder-levels.md); the all-tags-required group rule by [0138](0138-optional-fallback-chains-and-unknown-folders.md))
 - **Date**: 2026-12-10
 - **Extends**: 0037 (layout template), 0010 (empty tags), 0132 (layout editor)
 

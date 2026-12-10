@@ -4,9 +4,10 @@ A template has folder levels (each a list of chips), an optional disc folder tha
 albums, and the file name. A chip is a tag with a format, or literal text. The default reproduces the layout of
 the discogs `bliss.py`: `<album artist>/<album [version]>[/Disc <n>]/<disc>_<track>_<title>.flac`.
 Tag values go through `pipeline.naming.clean()`, so names stay exactly what existing libraries were built with.
-An empty tag never gets a placeholder: the file is "unplaced" until the tag is set (ADR 0010).
-Optional chip groups are the deliberate exception: they print only when their tags have values
-(ADR 0134).
+An empty tag never gets a placeholder in a file name or the disc folder: the file is "unplaced"
+until the tag is set (ADR 0010). Folder levels are the exception (ADR 0138): an empty folder tag
+contributes "Unknown", optional side-by-side tags act as a fallback chain, and a folder level
+never renders empty.
 """
 
 import re
@@ -67,7 +68,7 @@ class Chip:
 	pad: int = 0  # zero padding for fmt 'num'
 	fallback: str = ''  # another PALETTE key used when the tag is empty (off by default, ADR 0010)
 	optional: bool = (
-		False  # part of an optional group: printed only when its tags have values (ADR 0134)
+		False  # part of an optional run: a fallback chain, first resolving tag wins (ADR 0138)
 	)
 
 	def to_dict(self) -> dict:
@@ -178,12 +179,6 @@ def validate(t: Template) -> tuple[list[str], list[str]]:
 				errors.append(f'{name}: text must be non-empty without / \\ : * ? " < > |')
 		if level and not any(c.tag for c in level):
 			errors.append(f'{name} needs at least one tag')
-		if (
-			name.startswith('folder level')
-			and any(c.tag for c in level)
-			and all(c.optional for c in level if c.tag)
-		):
-			errors.append(f'{name}: a folder level of only optional chips is invalid')
 		if any(run[0].optional and not any(c.tag for c in run) for run in _optional_runs(level)):
 			warnings.append(f'{name}: an optional group without a tag always prints')
 	tags = {c.tag for c in t.filename}
@@ -244,22 +239,37 @@ def _optional_runs(level: Level) -> list[list[Chip]]:
 	return runs
 
 
-def render_level(level: Level, tags: dict[str, str]) -> str:
+def render_level(level: Level, tags: dict[str, str], folder: bool = False) -> str:
 	"""One path component (or file name stem). Raises MissingTag when a required chip's tag is
-	empty; an optional group whose tag(s) are empty prints nothing at all (ADR 0134)."""
+	empty — except in a folder level (folder=True), where an empty tag contributes "Unknown" in
+	place (ADR 0138). An optional run is a fallback chain: it prints up to and including the
+	first tag that resolves, plus literals trailing that tag inside the run, and nothing when no
+	tag in it resolves (a run of literals only always prints)."""
 	out = []
 	for run in _optional_runs(level):
 		if not run[0].optional:
 			c = run[0]
 			v = _formatted(c, tags)
-			if v is None:
-				raise MissingTag(c.tag)
+			if v is None or (folder and not v):
+				if not folder:
+					raise MissingTag(c.tag)
+				out.append('Unknown')
+				continue
 			out.append(v)
 			continue
 		values = [_formatted(c, tags) for c in run]
-		if any(c.tag and not v for c, v in zip(run, values, strict=True)):
-			continue  # a group with an empty tag is dropped whole, literals included
-		out.extend(v or '' for v in values)
+		winner = next(
+			(i for i, (c, v) in enumerate(zip(run, values, strict=True)) if c.tag and v), None
+		)
+		if winner is None:
+			if not any(c.tag for c in run):
+				out.extend(v or '' for v in values)
+			continue
+		out.extend(v or '' for v in values[: winner + 1])
+		for c, v in zip(run[winner + 1 :], values[winner + 1 :], strict=True):
+			if c.tag:
+				break
+			out.append(v or '')
 	return ''.join(out)
 
 
@@ -274,9 +284,11 @@ class Target:
 
 
 def target(t: Template, tags: dict[str, str], suffix: str = '.flac') -> Target:
-	"""The folder levels, the disc folder and the file name of a file; raises MissingTag, or ValueError for an
-	empty component (a title or album that is nothing but symbols). `suffix` is the file's own extension."""
-	album_dir = tuple(render_level(level, tags) for level in t.folders)
+	"""The folder levels, the disc folder and the file name of a file; raises MissingTag for a file
+	name or disc folder tag, or ValueError for an empty file name. A folder level never fails: an
+	empty one renders "Unknown" whole, an empty required tag in one contributes "Unknown" in place
+	(ADR 0138). `suffix` is the file's own extension."""
+	album_dir = tuple(render_level(level, tags, folder=True) or 'Unknown' for level in t.folders)
 	disc_dir = render_level(t.disc_folder, tags) if t.disc_folder is not None else ''
 	stem = render_level(t.filename, tags)
 	if not stem or not all(album_dir):

@@ -57,7 +57,7 @@ class TestRules:
 		p = run({'A/Al/01_01_T.flac': tags()})
 		assert (p.moves, p.in_place) == ([], 1)
 
-	def test_an_empty_tag_leaves_the_file_unplaced_without_a_placeholder(self) -> None:
+	def test_an_empty_folder_tag_becomes_unknown_but_filename_tags_still_block(self) -> None:
 		p = run(
 			{
 				'x.flac': tags(TITLE=''),
@@ -65,16 +65,16 @@ class TestRules:
 				'z.flac': tags(ALBUMARTIST='', ARTIST='Fallback Artist'),
 			}
 		)
-		assert p.moves == []
+		# ADR 0138: a folder level is never empty — Unknown in place, no silent ARTIST fallback
+		assert [str(m.dst) for m in p.moves] == ['Unknown/Al/01_01_T.flac']
 		assert {str(u.path): u.reason for u in p.unplaced} == {
 			'x.flac': 'TITLE is empty',
 			'y.flac': 'DISCNUMBER is empty',
-			'z.flac': 'ALBUMARTIST is empty',  # ADR 0010: ARTIST is not a fallback
 		}
 
-	def test_a_name_that_is_empty_after_cleaning_is_unplaced(self) -> None:
+	def test_an_album_name_empty_after_cleaning_becomes_unknown(self) -> None:
 		p = run({'x.flac': tags(ALBUM='???')})
-		assert 'empty after cleaning' in p.unplaced[0].reason
+		assert [str(m.dst) for m in p.moves] == ['A/Unknown/01_01_T.flac']
 
 	def test_a_later_single_disc_file_joins_an_existing_multi_disc_album(self) -> None:
 		p = run({'x.flac': tags()}, discs={('A', 'Al')})
@@ -205,7 +205,7 @@ class TestCustomTemplate:
 		assert str(run({'x.flac': tags(DATE='')}, t).moves[0].dst) == 'A/Al/T.flac'
 		assert str(run({'x.flac': tags(DATE='2020-05-06')}, t).moves[0].dst) == 'A/2020 - Al/T.flac'
 
-	def test_an_all_optional_folder_level_is_invalid(self) -> None:
+	def test_an_all_optional_folder_level_is_valid_and_unknown_when_empty(self) -> None:
 		t = Template(
 			folders=(
 				(Chip('ALBUMARTIST'),),
@@ -214,9 +214,43 @@ class TestCustomTemplate:
 			),
 			filename=(Chip('TITLE'),),
 		)
-		assert template.validate(t)[0]  # refused before it can be saved (ADR 0135)
-		assert run({'x.flac': tags(DATE='')}, t).unplaced  # and an emptied level still refuses
+		assert template.validate(t)[0] == []  # ADR 0138 supersedes ADR 0135's refusal
+		assert str(run({'x.flac': tags(DATE='')}, t).moves[0].dst) == 'A/Unknown/Al/T.flac'
 		assert str(run({'x.flac': tags(DATE='2020')}, t).moves[0].dst) == 'A/2020/Al/T.flac'
+
+	def test_side_by_side_optional_tags_are_a_fallback_chain_never_both(self) -> None:
+		t = Template(
+			folders=(
+				(Chip('ALBUMARTIST', optional=True), Chip('ARTIST', optional=True)),
+				(Chip('ALBUM'),),
+			),
+			filename=(Chip('TITLE'),),
+		)
+		both = run({'x.flac': tags(ARTIST='X')}, t)
+		assert str(both.moves[0].dst) == 'A/Al/T.flac'  # album artist wins, never both
+		fallback = run({'x.flac': {**tags(ALBUMARTIST=''), 'ARTIST': 'Solo'}}, t)
+		assert str(fallback.moves[0].dst) == 'Solo/Al/T.flac'
+		neither = run({'x.flac': tags(ALBUMARTIST='', ARTIST='')}, t)
+		assert str(neither.moves[0].dst) == 'Unknown/Al/T.flac'
+
+	def test_original_year_falls_back_to_year(self) -> None:
+		t = Template(
+			folders=(
+				(Chip('ALBUMARTIST'),),
+				(
+					Chip('ORIGINALDATE', fmt='year', optional=True),
+					Chip('DATE', fmt='year', optional=True),
+				),
+				(Chip('ALBUM'),),
+			),
+			filename=(Chip('TITLE'),),
+		)
+		both = run({'x.flac': tags(ORIGINALDATE='1999-05-01', DATE='2020')}, t)
+		assert str(both.moves[0].dst) == 'A/1999/Al/T.flac'
+		fallback = run({'x.flac': tags(ORIGINALDATE='', DATE='2020')}, t)
+		assert str(fallback.moves[0].dst) == 'A/2020/Al/T.flac'
+		neither = run({'x.flac': tags(ORIGINALDATE='', DATE='')}, t)
+		assert str(neither.moves[0].dst) == 'A/Unknown/Al/T.flac'
 
 	def test_an_optional_tag_with_a_fallback_uses_it(self) -> None:
 		t = Template(
