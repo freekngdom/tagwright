@@ -255,12 +255,12 @@ export default function Page() {
 					{/* eslint-disable-next-line @next/next/no-img-element */}
 					<img src="/static/icon.svg" alt="" className="size-8 shrink-0" />
 				</div>
-				<div className="relative order-1 flex min-w-0 shrink-0 items-center gap-1 min-[1024px]:order-3 min-[1024px]:ml-auto">
-				<button role="switch" aria-checked={area === 'library'} aria-label="Folder: staging or library" onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium">
+				<div className="relative order-1 flex min-w-0 flex-1 items-center gap-1 min-[1024px]:order-3 min-[1024px]:ml-auto min-[1024px]:flex-none">
+				<button role="switch" aria-checked={area === 'library'} aria-label="Folder: staging or library" onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="flex h-10 shrink-0 items-center gap-0 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium min-[480px]:gap-2">
 					<span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${area === 'library' ? 'bg-slate-700' : 'bg-slate-300'}`}>
 						<span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${area === 'library' ? 'left-[1.125rem]' : 'left-0.5'}`} />
 					</span>
-					<span className="w-12 text-slate-900">{area === 'library' ? 'Library' : 'Staging'}</span>
+					<span className="hidden w-12 text-slate-900 min-[480px]:block">{area === 'library' ? 'Library' : 'Staging'}</span>
 				</button>
 				<button onClick={async () => { await load('', true); toast.success('Rescanned') }} title="Rescan folder" aria-label="Rescan folder" className="grid size-10 shrink-0 place-items-center rounded-full text-slate-600 hover:bg-white/60"><RefreshCw className="size-4" /></button>
 				<div className="flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-slate-300 bg-white p-[2px]" role="group" aria-label="Board view">
@@ -277,7 +277,7 @@ export default function Page() {
 				</div>
 				<div className="order-2 ml-auto flex h-10 min-w-0 items-center gap-2 text-[15px] min-[1024px]:order-4 min-[1024px]:ml-1 min-[1024px]:h-full min-[1024px]:w-[600px] min-[1024px]:flex-none min-[1024px]:shrink-0 min-[1024px]:border-l min-[1024px]:px-4 2xl:w-[720px]">
 					<span className="hidden min-[1024px]:contents"><LibraryIndicator st={lib.st} open={() => setDlg({ kind: 'library' })} /></span>
-					<div className="h-8 w-px shrink-0 bg-slate-300 max-[480px]:hidden min-[1024px]:h-8" />
+					<div className="hidden h-8 w-px shrink-0 bg-slate-300 min-[1024px]:block" />
 					<span className="relative grid size-10 shrink-0 place-items-center" title={job.state === 'running' ? 'Pipeline running' : job.state === 'failed' ? 'Last run failed' : job.state === 'stopped' ? 'Last run stopped' : 'Pipeline idle'}>
 						<span className={`size-2.5 rounded-full ${job.state === 'running' ? 'animate-pulse bg-sky-500' : job.state === 'failed' ? 'bg-rose-500' : job.state === 'stopped' ? 'bg-amber-500' : 'bg-emerald-500'}`} />
 					</span>
