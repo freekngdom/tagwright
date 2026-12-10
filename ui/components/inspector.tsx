@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ChartColumn, Check, ChevronDown, Copy, Ellipsis, Fingerprint, FileText, Loader2, Mic, ClipboardPaste, Pause, Pencil, Play, RefreshCw, Sparkles, Tags, Trash2, OctagonX, TriangleAlert, Upload, Volume2 } from 'lucide-react'
+import { ChartColumn, Check, ChevronDown, Copy, Ellipsis, Fingerprint, FileText, Loader2, Mic, ClipboardPaste, Pause, Pencil, Play, RefreshCw, Search, Sparkles, Tags, Trash2, OctagonX, TriangleAlert, Upload, Volume2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -415,14 +415,9 @@ export function Inspector(p: Props) {
 					inputRef={fileRef} rootRef={coverRef}
 					menuOpen={menu} toggleMenu={() => setMenu(m => !m)} paste={() => void pasteCover(f => putFront(f), coverRef)} onEnlarge={url => setBig(url)}
 					search={<>
-						<a role="menuitem" className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-100" onClick={() => setMenu(false)} href={`https://covers.musichoarders.xyz/?${new URLSearchParams({ artist: a.artist || '', album: title(a) })}`} target="_blank" rel="noopener">
-							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img src="/static/musichoarders.svg" alt="" className="size-4 rounded-sm bg-slate-800 p-px" />Search musichoarders
-						</a>
-						<a role="menuitem" className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-100" onClick={() => setMenu(false)} href={`https://albumartexchange.com/covers?${new URLSearchParams({ q: [a.artist, title(a)].filter(Boolean).join(' '), fltr: 'ALL', sort: 'SCORE', status: '', size: 'any' })}`} target="_blank" rel="noopener">
-							{/* eslint-disable-next-line @next/next/no-img-element */}
-							<img src="/static/albumartexchange.ico" alt="" className="size-4 rounded-sm" />Search albumartexchange
-						</a>
+						<button role="menuitem" className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-slate-100" onClick={() => { setMenu(false); void findArtwork('front') }}>
+							<Search className="size-4 text-slate-500" />Search images
+						</button>
 					</>} />
 				<CoverField kind="back" label="Back Cover" items={covers.back} busy={!!p.coverBusy}
 					put={(f, i) => p.putCover(f, COVER_TYPE.back, i)} remove={i => p.delArtwork(COVER_TYPE.back, i)} askRemove={() => {}} onEnlarge={url => setBig(url)} />
@@ -433,7 +428,7 @@ export function Inspector(p: Props) {
 			</div>
 			<div className="mt-2 flex flex-wrap items-center gap-1.5">
 				{(['front', 'back'] as CoverKind[]).map(kind => (
-					<Button key={kind} size="xs" variant="outline" disabled={suggest?.busy || !!p.coverBusy} onClick={() => void findArtwork(kind)} title={`Find ${kind} cover suggestions from Cover Art Archive, Discogs and the cover boards`}>
+					<Button key={kind} size="xs" variant="outline" disabled={suggest?.busy || !!p.coverBusy} onClick={() => void findArtwork(kind)} title={`Find ${kind} cover suggestions from Cover Art Archive, Discogs, iTunes, Amazon, general image search and the cover boards`}>
 						<Sparkles className="size-3.5" />Find {kind} artwork{suggest?.busy && suggest.kind === kind ? '…' : ''}
 					</Button>
 				))}

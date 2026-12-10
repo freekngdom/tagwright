@@ -1,18 +1,20 @@
 """Artwork acquisition: find cover candidates from several sources (ADR 0124).
 
-The cover fields of the inspector let the owner upload, paste or search two cover sites by hand.
+The cover fields of the inspector let the owner upload or paste an image.
 This module automates the search half: for an album it gathers candidates — Cover Art Archive front
 and back through the album's MusicBrainz release, Discogs release images through its Discogs
-release id, iTunes Search API fronts, Amazon storefront CD fronts, and
-MusicHoarders/AlbumArtExchange results by artist and title — dedupes them by
-content hash, and ranks them by size. Nothing is written: the caller presents the candidates
-(score-sorted), the owner picks one per field, and the existing cover upload/embed path applies it.
+release id, iTunes Search API fronts, Amazon storefront CD fronts, general web image
+search (the configured SearXNG) fronts, and MusicHoarders/AlbumArtExchange results by artist and
+title — dedupes them by content hash, and ranks them by size. Nothing is written: the caller
+presents the candidates (score-sorted), the owner picks one per field, and the existing cover
+upload/embed path applies it.
 """
 
 import hashlib
 import io
 import json
 import logging
+import os
 import re
 import urllib.parse
 import urllib.request
@@ -53,6 +55,19 @@ BROWSER_UA = (
 	'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 '
 	'(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
 )
+IMAGE_SEARCH_ENGINES = 'bing images,duckduckgo,brave.images,wikicommons.images'
+IMAGE_SEARCH_LIMIT = 4
+IMAGE_SEARCH_MIN_SIDE = 500
+
+
+def _image_search_base() -> str:
+	"""The general image-search endpoint, from the environment (the SearXNG bus alias).
+
+	Disabled by default: an empty/unset value means the source contributes nothing rather
+	than guessing a public search engine.  Deployments that want it set
+	TAGWRIGHT_IMAGE_SEARCH_URL to e.g. http://searxng-search:8080/search.
+	"""
+	return os.environ.get('TAGWRIGHT_IMAGE_SEARCH_URL', '').strip().rstrip('/')
 
 
 def _size_of(data: bytes) -> tuple[int, int]:
@@ -190,6 +205,62 @@ def _amazon_candidates(artist: str, album: str, seen: set[str], out: list[dict])
 		_candidate('amazon', 'front', img_url, data, seen, out)
 
 
+def _image_search_candidates(artist: str, album: str, seen: set[str], out: list[dict]) -> None:
+	"""General web image fronts from the configured SearXNG (ADR 0129).
+
+	Searches images for "<artist> <album> album cover" (plus the album-only form when the
+	artist is generic), keeps raster results from image engines, downloads the best few,
+	and dedupes/ranks them like every other source.  No endpoint configured -> no candidates.
+	"""
+	base = _image_search_base()
+	if not base:
+		return
+	queries = [f'"{artist}" "{album}" album cover', f'"{album}" album cover']
+	for query in queries:
+		params = urllib.parse.urlencode(
+			{
+				'q': query,
+				'format': 'json',
+				'categories': 'images',
+				'engines': IMAGE_SEARCH_ENGINES,
+				'pageno': 1,
+			}
+		)
+		try:
+			doc = json.loads(boards.get_bytes(f'{base}?{params}', 2_000_000).decode('utf-8'))
+		except Exception as e:
+			log.info('General image search: %s', e)
+			return
+		urls: list[str] = []
+		for result in doc.get('results') or []:
+			url = str(result.get('img_src') or result.get('thumbnail_src') or '').strip()
+			fmt = str(result.get('img_format') or '')
+			if url.lower().endswith(('.svg', '.gif', '.webp')) or fmt.casefold() in {
+				'svg',
+				'gif',
+				'webp',
+			}:
+				continue
+			if url and url not in urls:
+				urls.append(url)
+		added = 0
+		for img_url in urls[: IMAGE_SEARCH_LIMIT * 2]:
+			if added >= IMAGE_SEARCH_LIMIT:
+				break
+			try:
+				data = _download(img_url)
+			except Exception as e:
+				log.info('General image search image: %s', e)
+				continue
+			w, h = _size_of(data)
+			if min(w, h) < IMAGE_SEARCH_MIN_SIDE:
+				continue
+			if _candidate('image-search', 'front', img_url, data, seen, out):
+				added += 1
+		if added:
+			return
+
+
 def _discogs_candidates(release_id: str, seen: set[str], out: list[dict]) -> None:
 	"""Discogs release images (primary = front, secondary = back/media), largest first."""
 	if not release_id:
@@ -310,6 +381,10 @@ def find_candidates(album: Path, files: list[Path], max_size: int) -> dict:
 		_amazon_candidates(artist, album_name, seen, out)
 		if len(out) > before:
 			sources.append('amazon')
+		before = len(out)
+		_image_search_candidates(artist, album_name, seen, out)
+		if len(out) > before:
+			sources.append('image-search')
 		before = len(out)
 		_board_candidates(
 			'musichoarders',
