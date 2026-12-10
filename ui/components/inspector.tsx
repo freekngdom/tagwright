@@ -5,6 +5,7 @@ import { ChartColumn, Check, ChevronDown, Copy, Ellipsis, Fingerprint, FileText,
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { flagOf } from '@/lib/flags'
 import { Album, CoverItem, Covers, Job, LogLine, TrackFile, api, channelLabel, coverUrl, fmtBytes, mmss, title } from '@/lib/api'
 
@@ -260,6 +261,17 @@ type Props = {
 
 const STEP_ICON: Record<string, typeof Check> = { 'Dynamic range': ChartColumn, ReplayGain: Volume2, Fingerprints: Fingerprint, 'Tags and cover': Tags, Lyrics: Mic, Filenames: FileText }
 const OPTIONAL_STEP = 'Lyrics'  // ADR 0054
+// Steps that measure the audio and also run on a Needs input album (ADR 0051)
+const MEASURE_STEPS = ['Dynamic range', 'ReplayGain', 'Fingerprints']
+// What running one step does (ADR 0133): the step dialog's explanation, kept next to the icons
+const STEP_WHAT: Record<string, string> = {
+	'Dynamic range': 'Measures every track with drcalc and writes DYNAMIC_RANGE, plus the album ALBUM_DR. If ALBUM_DR changes, Tags and cover is refreshed so VERSION stays current. It measures audio only, so it can run before a Discogs release is assigned.',
+	ReplayGain: 'Measures loudness with rsgain and writes the ReplayGain tags for the album and its tracks. It measures audio only, so it can run before a Discogs release is assigned.',
+	Fingerprints: 'Computes an AcoustID fingerprint for every track (fpscan, with fpcalc for Opus) and writes ACOUSTID_FINGERPRINT. It measures audio only, so it can run before a Discogs release is assigned.',
+	'Tags and cover': 'Writes the Discogs-led tags (artist, album artist, album, catalogue number, format, VERSION) from the assigned release, and scales embedded covers down to the maximum size in Settings. It does not fetch or enlarge a cover.',
+	Lyrics: 'Looks lyrics up on lrclib.net: a synced LRC first, plain text for tracks that have none. Existing synced lyrics are kept; plain-text tracks are checked again for a synced version. Lyrics are optional for Fixed and for the move.',
+	Filenames: 'Renames the files to the layout names for their current tags. It changes no tags.',
+}
 
 const TONES = {
 	error: ['border-rose-200 bg-rose-50 text-rose-900', 'text-rose-700'],
@@ -287,6 +299,7 @@ const versionLine = (album: string, version: string) => album + (version && !alb
 export function Inspector(p: Props) {
 	const { a, job } = p
 	const [stepSel, setStep] = useState<number | null>(null)
+	const [stepInfo, setStepInfo] = useState<number | null>(null)  // the open step's details dialog (ADR 0133)
 	const [tracksOpen, setTracksOpen] = useState(true)
 	const [logOpen, setLogOpen] = useState(false)
 	const [menu, setMenu] = useState(false)  // the front cover's menu
@@ -371,6 +384,44 @@ export function Inspector(p: Props) {
 		try { await p.applyArtwork(c.url, c.kind, type, p.coverDisc) } catch { /* the page toasts */ }
 		setSuggest(null)
 	}
+	// Step details and the individual fix (ADR 0133): a tap on a partial or open step opens the
+	// dialog; a finished step keeps the click-to-mark-tracks behaviour, and double-click still
+	// runs a finished step alone on desktop.
+	const openStep = (i: number) => {
+		const s = a.steps[i]
+		setStep(stepSel === i ? null : i); setTracksOpen(true)
+		if (!s.done || s.partial) setStepInfo(i)
+	}
+	const runOnly = (name: string) => { setStepInfo(null); p.run(name) }
+	const infoIdx = stepInfo
+	const info = infoIdx !== null ? a.steps[infoIdx] : null
+	const infoCoverIssue = a.issues.find(i => i.action === 'cover')
+	const infoCoverPartial = !!info && info.name === 'Tags and cover' && info.partial
+	const infoPlain = info?.name === 'Lyrics' ? a.files.filter(f => f.lyrics === 'txt') : []
+	const infoFails = infoIdx !== null ? a.files.filter(f => !f.checks[infoIdx]) : []
+	const infoTracks = info?.name === 'Lyrics' && info.partial ? infoPlain : infoFails
+	const infoMissing = info ? a.missing?.find(m => m.step === info.name) : undefined
+	const infoRunOk = !!info && job.state !== 'running' && (a.status !== 'needs' || MEASURE_STEPS.includes(info.name))
+	const infoRunWhy = !info ? '' : job.state === 'running' ? 'A job is already running.'
+		: a.status === 'needs' && !MEASURE_STEPS.includes(info.name)
+			? 'This step cannot run yet: fix the blocking problems listed above first. Only Dynamic range, ReplayGain and Fingerprints measure audio and can run on a Needs input album.'
+			: ''
+	const infoHeadline = !info ? ''
+		: spinning(info.name) ? 'Running now…'
+		: info.partial
+			? info.name === 'Lyrics'
+				? `Done, but ${infoPlain.length} of ${a.tracks} tracks have plain text only — no timestamps to sing along to.`
+				: 'The tags are done; the cover is what keeps this step yellow.'
+		: !info.done
+			? infoMissing ? `${infoMissing.label}: ${infoMissing.count} of ${infoMissing.of} tracks.` : 'Not done yet.'
+			: 'Done.'
+	const runBtn = info ? (
+		<Button key="run" variant={infoCoverPartial ? 'outline' : 'default'} disabled={!infoRunOk}
+			className={`min-h-11 sm:min-h-9 ${infoCoverPartial ? '' : 'bg-slate-800 text-white hover:bg-slate-700'}`}
+			onClick={() => runOnly(info.name)}>
+			Run {info.name.replace(' and ', ' & ')} only
+		</Button>
+	) : null
 	return (
 		<div className="space-y-5 p-6">
 			<div className="min-w-0 space-y-1">
@@ -525,7 +576,11 @@ export function Inspector(p: Props) {
 					{a.steps.map((s, i) => {
 						const Icon = STEP_ICON[s.name] ?? Check, busy = spinning(s.name)
 						return (
-							<li key={s.name} title={(s.note ? s.note + ' ' : '') + 'Double-click to run only this step.'} className="relative min-w-[4.5rem] flex-1 cursor-pointer select-none" onClick={() => { setStep(stepSel === i ? null : i); setTracksOpen(true) }} onDoubleClick={() => { if ((a.status !== 'needs' || ['Dynamic range', 'ReplayGain', 'Fingerprints'].includes(s.name)) && job.state !== 'running') p.run(s.name) }}>
+							<li key={s.name} role="button" tabIndex={0} aria-label={`${s.name.replace(' and ', ' & ')}: ${s.partial ? 'done but partial — tap for details and the fix' : !s.done ? 'open — tap for details and the fix' : 'done — tap to mark its tracks'}`}
+								title={(s.note ? s.note + ' ' : '') + (!s.done || s.partial ? 'Click for details and the fix for this step.' : 'Click to mark its tracks. Double-click to run only this step.')}
+								className="relative min-w-[4.5rem] flex-1 cursor-pointer select-none rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+								onClick={() => openStep(i)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openStep(i) } }}
+								onDoubleClick={() => { if ((a.status !== 'needs' || MEASURE_STEPS.includes(s.name)) && job.state !== 'running') { setStepInfo(null); p.run(s.name) } }}>
 								{i > 0 && <span aria-hidden className="absolute right-1/2 top-[17px] -z-0 h-0.5 w-full bg-slate-200" />}
 								<div className={`relative z-10 mx-auto mb-1 grid size-9 place-items-center rounded-full ${busy ? 'bg-sky-500 text-white ring-2 ring-sky-300' : s.done ? (s.partial ? 'bg-amber-400 text-amber-950' : 'bg-emerald-500 text-white') : `border bg-white text-slate-400 ${s.name === OPTIONAL_STEP ? 'border-dashed' : ''}`}`}>
 									{busy ? <RefreshCw className="size-[18px] animate-spin" /> : <Icon className="size-[18px]" />}
@@ -587,6 +642,59 @@ export function Inspector(p: Props) {
 					</div>
 				</CollapsibleContent>
 			</Collapsible>
+
+			{info && (
+				<Dialog open onOpenChange={o => !o && setStepInfo(null)}>
+					<DialogContent className="sm:max-w-[32rem]">
+						<DialogHeader>
+							<DialogTitle>{info.name.replace(' and ', ' & ')}</DialogTitle>
+							<DialogDescription>{infoHeadline}</DialogDescription>
+						</DialogHeader>
+						<div className="space-y-3">
+							<div className="flex flex-wrap items-center gap-2">
+								<Pill className={info.partial ? 'bg-amber-100 text-amber-900' : !info.done ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800'}>
+									{spinning(info.name) ? 'Running' : info.partial ? 'Done, but partial' : info.done ? 'Done' : 'Open'}
+								</Pill>
+								{info.name === 'Lyrics' && <span className="text-xs text-slate-500">{a.lyrics.synced} synced · {a.lyrics.plain} plain · {a.lyrics.instrumental} instrumental · {a.lyrics.missing} missing</span>}
+							</div>
+							<p className="leading-relaxed text-slate-700">{STEP_WHAT[info.name]}</p>
+							{infoCoverPartial && (
+								<div className="space-y-1 rounded-lg bg-amber-50 p-3 text-amber-950">
+									<p className="font-medium">Current cover: {a.cover ? `${a.cover.w}×${a.cover.h}${a.cover.embedded ? ' (embedded)' : ' (folder image)'}` : 'none'}</p>
+									<p>{infoCoverIssue?.text || info.note}</p>
+									<p className="text-amber-900">The minimum is set under Settings → General → Minimum/Maximum cover size (0 turns the minimum off). This yellow step does not block Run fixes; it blocks <span className="font-medium">Move to library</span> until a big enough cover is embedded. Running Tags and cover alone will not enlarge or replace it — pick a larger cover instead.</p>
+								</div>
+							)}
+							{infoTracks.length > 0 && (
+								<div>
+									<div className="mb-1 text-xs font-medium uppercase tracking-wider text-slate-500">
+										{info.name === 'Lyrics' && info.partial ? `Plain text only (${infoTracks.length})` : `Still missing (${infoTracks.length})`}
+									</div>
+									<ul className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg bg-slate-50 p-2 font-mono text-xs">
+										{infoTracks.map(f => <li key={f.file} className="truncate" title={f.file}>{String(f.track).split('/')[0] || '—'} · {f.title || f.file}</li>)}
+									</ul>
+								</div>
+							)}
+							{infoMissing?.note && <p className="text-xs text-slate-500">{infoMissing.note}</p>}
+							{infoRunWhy && <p className="text-xs text-slate-500">{infoRunWhy}</p>}
+						</div>
+						<DialogFooter>
+							<Button variant="outline" className="min-h-11 sm:min-h-9" onClick={() => { setStep(infoIdx); setTracksOpen(true); setStepInfo(null) }}>Show tracks</Button>
+							{info.name === 'Tags and cover' && a.status === 'needs' && (
+								<Button variant="outline" className="min-h-11 sm:min-h-9" onClick={() => { setStepInfo(null); p.openDiscogs() }}>Search Discogs</Button>
+							)}
+							{infoCoverPartial ? (
+								<>
+									{runBtn}
+									<Button className="min-h-11 bg-slate-800 text-white hover:bg-slate-700 sm:min-h-9" disabled={!!p.coverBusy || !!suggest?.busy} onClick={() => { setStepInfo(null); void findArtwork('front') }}>
+										<Sparkles className="size-4" />Find artwork
+									</Button>
+								</>
+							) : runBtn}
+						</DialogFooter>
+					</DialogContent>
+				</Dialog>
+			)}
 
 			{big && (
 				<div role="dialog" aria-modal="true" aria-label="Full-size cover" title="Click or press Escape to close" onClick={() => setBig(null)} className="fixed inset-0 z-50 grid cursor-zoom-out place-items-center bg-slate-900/80 p-8">

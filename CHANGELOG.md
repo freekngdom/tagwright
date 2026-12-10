@@ -6,7 +6,8 @@ What changed for people who use Tagwright, newest first. Every functional change
 
 ### Changed
 
-- The **Library layout editor** works on touch screens: tap a tag to pick it up, then tap any row box (folder level, disc folder or file name) to place it there — any tag in any row, in order. Drag-and-drop still works on desktop [0132].
+- The **Library layout editor** works on touch screens: tap a tag to pick it up, then tap any row box (folder level, disc folder or file name) to place it there — any tag in any row, in order. Drag-and-drop still works on desktop. Dashed chips are literal text (such as “Disc ” before the disc number); tap one to edit, move or remove it [0132].
+- Tapping a **yellow (partial) or open pipeline step** opens what that stage still needs and offers its fix on its own: run only that step, or find artwork when a too-small cover is the problem [0133].
 - The **album DR** on the card, in the inspector and in the library list is now only the `ALBUM_DR` tag. Before, an album without that tag showed the mean of its track DR values, which the CSV export and the Discogs web UI table did not, so the same album showed DR13 in one place and nothing in the other [0121].
 - Running only **Dynamic range** on an album now also refreshes the Discogs tags when `ALBUM_DR` changed, so `VERSION` (which holds `DR<xx>`) is current at once. Before, `VERSION` kept the old or no DR until the next full run [0121].
 - **Tags and cover** counts as open ("Tags incomplete") when the DR in `VERSION` differs from `ALBUM_DR`; Run fixes repairs it. Albums fixed before `ALBUM_DR` existed show it once [0121].

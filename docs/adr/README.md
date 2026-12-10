@@ -40,7 +40,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0042](0042-covers-are-scaled-on-upload.md) | A dropped or fetched cover is scaled to the limit at once | Accepted |
 | [0044](0044-lrclib-application-id-no-key-setting.md) | lrclib.net is reached with the application ID; no key setting | Accepted |
 | [0045](0045-folders-from-the-environment-only.md) | Staging and library folders come from the environment only; Settings shows their host paths | Accepted |
-| [0051](0051-run-a-single-pipeline-step.md) | A double click on a pipeline step runs only that step | Accepted (a DR run that changes `ALBUM_DR` also runs Tags: 0121) |
+| [0051](0051-run-a-single-pipeline-step.md) | A double click on a pipeline step runs only that step | Accepted (a DR run that changes `ALBUM_DR` also runs Tags: 0121; partial/open steps open their details instead: 0133) |
 | [0053](0053-discogs-search-and-assignment-consolidated.md) | Discogs release search and track assignment (consolidated: 0013, 0043, 0046, 0047, 0048, 0052) | Accepted (artist and credit rows: 0100; positions: 0101; one track on several discs: 0102; 0106; scoring: 0109) |
 | [0054](0054-album-status-and-steps-consolidated.md) | Album status, pipeline steps and issue lines (consolidated: 0006, 0039, 0049, 0050) | Accepted (album DR has no track-mean fallback; stale `VERSION` DR: 0121) |
 | [0055](0055-no-default-paths.md) | No default paths: staging, library and data folders must be set | Accepted |
@@ -177,6 +177,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Confirm before re-running fixes on a fixed album | 0130 |
 | Identify plan stacks on small screens | 0131 |
 | Tap-to-place in the library layout editor | 0132 |
+| A partial or open pipeline step opens its details and its fix | 0133 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
