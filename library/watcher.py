@@ -27,6 +27,35 @@ log = logging.getLogger(__name__)
 MAX_LISTED = 200  # problems and planned moves kept for the UI
 
 
+def _example_items() -> list[Item]:
+	"""A synthetic two-disc album for the preview when the library has no albums yet (ADR 0142)."""
+	base = {
+		'ALBUMARTIST': 'The Example Band',
+		'ARTIST': 'The Example Band',
+		'ALBUMARTISTSORT': 'Example Band, The',
+		'ALBUM': 'An Example Album',
+		'VERSION': '2024 Remaster',
+		'ALBUM_EDITION': 'Deluxe Edition',
+		'ALBUM_FORMAT': 'CD',
+		'CATALOGNUMBER': 'EX-1234',
+		'DATE': '2024-03-01',
+		'ORIGINALDATE': '2024-03-01',
+		'DISCTOTAL': '2',
+		'TOTALDISCS': '2',
+		'DISCSUBTITLE': '',
+	}
+	return [
+		Item(
+			PurePosixPath('example/disc1.flac'),
+			{**base, 'DISCNUMBER': '1', 'TRACKNUMBER': '1', 'TITLE': 'Example Song'},
+		),
+		Item(
+			PurePosixPath('example/disc2.flac'),
+			{**base, 'DISCNUMBER': '2', 'TRACKNUMBER': '1', 'TITLE': 'Second Song'},
+		),
+	]
+
+
 @dataclass(frozen=True)
 class Settings:
 	apply: bool = True  # move files; off = report only
@@ -345,7 +374,8 @@ class Library:
 	# --- helpers for the web layer
 	def preview(self, template: Template, album: str | None = None, separator: str = '_') -> dict:
 		"""What the template would do with one album of the library (nothing is changed): the album folder the
-		files get and each file's name below it. Without `album` the first folder that has a placeable file is used."""
+		files get and each file's name below it. Without `album` the first folder that has a placeable file is used.
+		With no albums in the library yet, a synthetic example album is previewed instead (ADR 0142)."""
 		errors, warnings = validate(template)
 		out: dict = {
 			'errors': errors,
@@ -354,7 +384,28 @@ class Library:
 			'album_dir': '',
 			'files': [],
 		}
-		if errors or self._index is None:
+		if errors:
+			return out
+		items = self._index.items() if self._index is not None else []
+		if not items:
+			plan = planner.plan(_example_items(), template, separator=separator)
+			depth = len(template.folders)
+			files = [
+				{
+					'from': str(m.src),
+					'to': str(m.dst),
+					'name': '/'.join(m.dst.parts[depth:]),
+					'problem': '',
+				}
+				for m in plan.moves
+			]
+			files += [
+				{'from': str(p.path), 'to': '', 'name': '', 'problem': p.reason}
+				for p in [*plan.unplaced, *plan.skipped]
+			]
+			out['album'] = 'Example'
+			out['album_dir'] = '/'.join(plan.moves[0].dst.parts[:depth]) if plan.moves else ''
+			out['files'] = files
 			return out
 		by_dir: dict[str, list[Item]] = {}
 		for i in self._index.items():

@@ -186,6 +186,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | An empty required tag before a resolving optional tag is treated as optional | 0140 |
 | One separator setting, between values and inside them | 0139 |
 | Text after an optional tag belongs to it; text breaks the chain | 0141 |
+| The layout preview falls back to an example album | 0142 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
