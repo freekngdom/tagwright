@@ -141,10 +141,16 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 	// tag (or an existing chip) to pick it up, then tap a row box to place it
 	// there — any tag into any row, in order. Tapping the picked chip again
 	// puts it back; tapping a row with nothing picked selects its first chip.
-	const tapChip = (d: Drag, isSel: boolean) => {
-		if (isSel) { setPicked(null); setSel(null); return }
-		setPicked(d)
+	// Three-tap cycle on the palette (ADR 0136): tap a tag to select it, tap again to
+	// select it as optional, tap a third time to put it back. No hint bar: the chip's
+	// own highlight (softer, dotted outline when optional) shows the state.
+	const tapPalette = (d: Drag) => {
+		const same = picked?.src === 'palette' && (picked.chip.tag ? picked.chip.tag === d.chip.tag : !d.chip.tag)
+		if (!same) { setPicked(d); return }
+		if (!picked.chip.optional) { setPicked({ ...d, chip: { ...d.chip, optional: true } }); return }
+		setPicked(null)
 	}
+	const pickedOpt = picked?.src === 'palette' && !!picked.chip.optional
 	const tapRow = (row: string, at: number, chips: Chip[]) => {
 		if (picked) {
 			place(picked, row, at)
@@ -173,30 +179,21 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 			<p className="-mt-2 text-xs text-slate-500">With Apply off the library only reports what it would move. A file is acted on only after nothing in its folder has changed for the cooldown.</p>
 
 			<div>
-				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag, then tap a row below — or drag)</span></div>
-				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value. A folder level of only optional chips is invalid. Tap a placed chip once to select it, twice to make it optional, a third time to unselect it; tap × to remove it.</p>
-				{picked && (
-					<p className="mb-1.5 flex items-center gap-2 text-xs text-sky-800">
-						<span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 font-medium">
-							{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}
-						</span>
-						<span>picked — tap a row box to place it there</span>
-						<button type="button" onClick={() => setPicked(null)} className="ml-auto min-h-8 rounded-full border border-sky-300 bg-white px-3 py-1 font-medium">Put back</button>
-					</p>
-				)}
+				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag once to select, again as optional, again to put back — then tap a row below, or drag)</span></div>
+				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value. A folder level of only optional chips is invalid. Tap a placed chip to toggle it between default and optional; tap × to remove it.</p>
 				<div className="flex flex-wrap gap-1.5">
 					{pal.map(p => {
 						const chip: Chip = { tag: p.key, fmt: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 'num' : p.key === 'DATE' || p.key === 'ORIGINALDATE' ? 'year' : 'text', pad: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 2 : 0 }
 						const isPicked = picked?.src === 'palette' && picked.chip.tag === p.key
 						return (
-							<button key={p.key} type="button" draggable onDragStart={() => setDrag({ src: 'palette', idx: 0, chip })} onClick={() => tapChip({ src: 'palette', idx: 0, chip }, isPicked)} aria-pressed={isPicked}
-								className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full border px-3 py-1.5 text-xs sm:min-h-7 sm:py-0.5 ${isPicked ? 'border-sky-500 bg-sky-100 font-medium text-sky-900 ring-2 ring-sky-300' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
+							<button key={p.key} type="button" draggable title="Tap once to select, again to select as optional, again to put back" onDragStart={() => setDrag({ src: 'palette', idx: 0, chip })} onClick={() => tapPalette({ src: 'palette', idx: 0, chip })} aria-pressed={isPicked}
+								className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full border px-3 py-1.5 text-xs sm:min-h-7 sm:py-0.5 ${isPicked && pickedOpt ? 'border-dotted border-sky-500 bg-sky-50 font-medium text-sky-900 opacity-80 ring-2 ring-sky-200' : isPicked ? 'border-sky-500 bg-sky-100 font-medium text-sky-900 ring-2 ring-sky-300' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
 								<GripVertical className="size-3 text-slate-400" />{p.label}
 							</button>
 						)
 					})}
-					<button type="button" draggable onDragStart={() => setDrag({ src: 'palette', idx: 0, chip: { text: '_' } })} onClick={() => tapChip({ src: 'palette', idx: 0, chip: { text: '_' } }, picked?.src === 'palette' && !picked.chip.tag)} aria-pressed={picked?.src === 'palette' && !picked.chip.tag}
-						className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-xs sm:min-h-7 sm:py-0.5 ${picked?.src === 'palette' && !picked.chip.tag ? 'border-sky-500 bg-sky-100 font-medium text-sky-900 ring-2 ring-sky-300' : 'border-slate-400 bg-white hover:bg-slate-50'}`}>
+					<button type="button" draggable title="Tap once to select, again to select as optional, again to put back" onDragStart={() => setDrag({ src: 'palette', idx: 0, chip: { text: '_' } })} onClick={() => tapPalette({ src: 'palette', idx: 0, chip: { text: '_' } })} aria-pressed={picked?.src === 'palette' && !picked.chip.tag}
+						className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full border px-3 py-1.5 text-xs sm:min-h-7 sm:py-0.5 ${picked?.src === 'palette' && !picked.chip.tag && pickedOpt ? 'border-dotted border-sky-500 bg-sky-50 font-medium text-sky-900 opacity-80 ring-2 ring-sky-200' : picked?.src === 'palette' && !picked.chip.tag ? 'border-sky-500 bg-sky-100 font-medium text-sky-900 ring-2 ring-sky-300' : 'border-dashed border-slate-400 bg-white hover:bg-slate-50'}`}>
 						<GripVertical className="size-3 text-slate-400" />Text
 					</button>
 				</div>
@@ -221,11 +218,11 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 									const isPicked = picked?.src === r.key && picked.idx === i
 									const isSel = sel?.row === r.key && sel.idx === i
 									return (
-									<span key={i} draggable title={(c.tag ? `Tag: ${label(c.tag)} — tap once to select, tap again to make it optional, tap a third time to unselect` : `Literal text: “${c.text ?? ''}” — tap once to select, tap again to make it optional, tap a third time to unselect`) + (c.optional ? ' Optional group: prints only when its tag has a value.' : '')}
+									<span key={i} draggable title={(c.tag ? `Tag: ${label(c.tag)} — tap to toggle between default and optional` : `Literal text: “${c.text ?? ''}” — tap to toggle between default and optional`) + (c.optional ? ' Optional group: prints only when its tag has a value.' : '')}
 										onDragStart={() => setDrag({ src: r.key, idx: i, chip: c })}
 										onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(r.key) }} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(r.key, i) }}
-										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } if (!isSel) { setSel({ row: r.key, idx: i }); return } if (!c.optional) { patch({ optional: true }); return } setSel(null) }}
-										className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:min-h-7 sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${isPicked ? 'ring-2 ring-sky-400 ring-offset-1' : ''} ${isSel ? 'ring-2 ring-sky-400' : ''}`}>
+										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } mutate(t => { rowOf(t, r.key)[i].optional = !c.optional }); setSel({ row: r.key, idx: i }) }}
+										className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:min-h-7 sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${c.optional ? 'opacity-80 outline-2 outline-dotted outline-sky-500 outline-offset-1' : ''} ${isPicked ? 'ring-2 ring-sky-400 ring-offset-1' : ''} ${isSel ? 'ring-2 ring-sky-400' : ''}`}>
 										{chipText(c)}
 										<button title="Remove" onClick={e => { e.stopPropagation(); mutate(t => { rowOf(t, r.key).splice(i, 1) }); setSel(null); setPicked(null) }} className="grid size-6 place-items-center rounded-full opacity-60 hover:opacity-100 sm:size-auto sm:place-items-stretch"><X className="size-3.5 sm:size-3" /></button>
 									</span>

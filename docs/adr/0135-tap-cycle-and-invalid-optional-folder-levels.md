@@ -1,6 +1,6 @@
 # ADR 0135: Tap cycle for placed chips; an all-optional folder level is invalid
 
-- **Status**: Accepted
+- **Status**: Accepted (the placed-chip tap cycle is superseded by [0136](0136-palette-tap-cycle.md); the invalid folder level stands)
 - **Date**: 2026-12-10
 - **Extends**: 0132 (tap-to-place editor)
 - **Supersedes in part**: 0134 (the folder-level skip rule)
