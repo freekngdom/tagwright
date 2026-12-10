@@ -86,6 +86,7 @@ def plan(
 	items: Iterable[Item],
 	template: Template,
 	has_disc_dirs: Callable[[tuple[str, ...]], bool] = lambda album_dir: False,
+	separator: str = '_',
 ) -> Plan:
 	"""The moves that bring every file to its place. `has_disc_dirs(album_dir)` says whether the album folder
 	already holds `Disc N` folders (a later single-disc file then joins the multi-disc layout)."""
@@ -96,7 +97,12 @@ def plan(
 			placed.append(
 				(
 					item,
-					target(template, item.tags, PurePosixPath(item.path).suffix.lower() or '.flac'),
+					target(
+						template,
+						item.tags,
+						PurePosixPath(item.path).suffix.lower() or '.flac',
+						separator,
+					),
 				)
 			)
 		except MissingTag as e:

@@ -39,7 +39,14 @@ from starlette.types import Scope
 from library import planner as lib_planner
 from library.scanner import read_tags
 from library.summaries import SummaryStore
-from library.template import INDEXED_TAGS, PALETTE, MissingTag, Template, render_level
+from library.template import (
+	INDEXED_TAGS,
+	PALETTE,
+	MissingTag,
+	Template,
+	render_level,
+	separator_ok,
+)
 from library.template import default as default_template
 from library.template import validate as validate_template
 from library.watcher import Library
@@ -1306,11 +1313,13 @@ def library_settings() -> LibrarySettings:
 		except TypeError, ValueError:
 			return default
 
+	separator = cfg.get('separator', '_')
 	return LibrarySettings(
 		apply=bool(cfg.get('apply', True)),
 		cooldown=number('cooldown', 60.0),
 		interval=number('interval', 120.0),
 		sweep_hours=number('sweep_hours', 24.0),
+		separator=separator if separator_ok(separator) else '_',
 		template=template,
 	)
 
@@ -1322,8 +1331,11 @@ def file_name(t: Tags, suffix: str = '.flac') -> str | None:
 	"""The file name the layout gives a file (the bliss name with the default template), or None while a tag it
 	needs is empty. The Filenames step and every rename use it, so they agree with the watcher (ADR 0038)."""
 	try:
+		cfg = library_settings()
 		stem = render_level(
-			library_settings().template.filename, {k: tag(t, k) for k in INDEXED_TAGS}
+			cfg.template.filename,
+			{k: tag(t, k) for k in INDEXED_TAGS},
+			separator=cfg.separator,
 		)
 	except MissingTag:
 		return None
@@ -1337,6 +1349,7 @@ def library_json() -> dict:
 		'cooldown': cfg.cooldown,
 		'interval': cfg.interval,
 		'sweep_hours': cfg.sweep_hours,
+		'separator': cfg.separator,
 		'template': cfg.template.to_dict(),
 		'default_template': default_template().to_dict(),
 		'palette': [{'key': k, 'label': v} for k, v in PALETTE.items()],
@@ -1359,6 +1372,10 @@ def parse_library(body: dict) -> dict:
 		if not lo <= value <= hi:
 			raise HTTPException(400, f'{key} must be between {lo} and {hi}')
 		out[key] = value
+	separator = body.get('separator', old.get('separator', '_'))
+	if not separator_ok(separator):
+		raise HTTPException(400, 'separator must be 1-3 characters without / \\ : * ? " < > |')
+	out['separator'] = separator
 	if 'template' in body:
 		try:
 			template = Template.from_dict(body['template'])
@@ -1420,7 +1437,10 @@ def preview_library(body: dict) -> dict:
 		template = Template.from_dict(body.get('template') or {})
 	except (KeyError, TypeError, ValueError, AttributeError) as e:
 		raise HTTPException(400, 'the template is malformed') from e
-	return library.preview(template, body.get('album'))
+	separator = body.get('separator', '_')
+	return library.preview(
+		template, body.get('album'), separator if separator_ok(separator) else '_'
+	)
 
 
 def nfs_source(fields: list[str]) -> str:
@@ -1559,13 +1579,14 @@ def move_plan(path: Path) -> tuple[dict, list[lib_planner.Move]]:
 			problems.append(f'{f.name} cannot be read: {error}')
 		else:
 			items.append(lib_planner.Item(PurePosixPath(str(f)), tags))
-	template = library_settings().template
+	cfg = library_settings()
+	template = cfg.template
 
 	def has_disc_dirs(album_dir: tuple[str, ...]) -> bool:
 		d = INGEST.joinpath(*album_dir)
 		return d.is_dir() and any(is_disc_dir(x.name) for x in d.iterdir() if x.is_dir())
 
-	plan = lib_planner.plan(items, template, has_disc_dirs)
+	plan = lib_planner.plan(items, template, has_disc_dirs, separator=cfg.separator)
 	problems += [f'{p.path.name}: {p.reason}' for p in [*plan.unplaced, *plan.skipped]]
 	depth = len(template.folders)
 	album_dir = ''

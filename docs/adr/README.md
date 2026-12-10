@@ -183,6 +183,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Palette tap cycle; placed tap toggles optional | 0136 |
 | No tag twice in the same layout box; small picked-up hint | 0137 |
 | Optional side-by-side tags are a fallback chain; empty folder level is Unknown | 0138 |
+| One separator setting, between values and inside them | 0139 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |

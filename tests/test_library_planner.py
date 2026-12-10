@@ -44,11 +44,13 @@ def run(
 	files: dict[str, dict[str, str]],
 	t: Template | None = None,
 	discs: set[tuple[str, ...]] | None = None,
+	separator: str = '_',
 ) -> planner.Plan:
 	return planner.plan(
 		[Item(PurePosixPath(p), x) for p, x in files.items()],
 		t or template.default(),
 		lambda d: d in (discs or set()),
+		separator=separator,
 	)
 
 
@@ -274,6 +276,25 @@ class TestCustomTemplate:
 		)
 		p = run({'x.flac': tags(ALBUMARTIST='The Beatles')}, t)
 		assert str(p.moves[0].dst) == 'B/The_Beatles/Al/T.flac'
+
+	def test_adjacent_folder_values_are_joined_with_the_separator(self) -> None:
+		t = Template(
+			folders=(
+				(Chip('ALBUMARTIST'),),
+				(Chip('DATE', fmt='year'), Chip('ALBUM')),
+			),
+			filename=(Chip('TITLE'),),
+		)
+		files = {'x.flac': tags(DATE='2020-05-06')}
+		assert str(run(files, t).moves[0].dst) == 'A/2020_Al/T.flac'
+		assert str(run(files, t, separator=' ').moves[0].dst) == 'A/2020 Al/T.flac'
+
+	def test_the_separator_replaces_spaces_inside_a_value(self) -> None:
+		t = Template(folders=((Chip('ALBUMARTIST'),),), filename=(Chip('TITLE'),))
+		files = {'x.flac': tags(ALBUMARTIST='The Beatles', TITLE='A Day In Life')}
+		assert str(run(files, t).moves[0].dst) == 'The_Beatles/A_Day_In_Life.flac'
+		assert str(run(files, t, separator='-').moves[0].dst) == 'The-Beatles/A-Day-In-Life.flac'
+		assert str(run(files, t, separator=' ').moves[0].dst) == 'The Beatles/A Day In Life.flac'
 
 	def test_an_optional_round_trips_through_json(self) -> None:
 		t = Template(

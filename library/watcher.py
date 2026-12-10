@@ -33,6 +33,7 @@ class Settings:
 	cooldown: float = 60.0  # seconds without any change before an album is acted on
 	interval: float = 120.0  # seconds between quick passes
 	sweep_hours: float = 24.0  # a full pass (stats every file) at least this often
+	separator: str = '_'  # between adjacent tag values, and inside them (ADR 0139)
 	template: Template = field(default_factory=default)
 
 
@@ -205,7 +206,7 @@ class Library:
 
 		items = index.items()
 		discs = planner.album_dirs_with_discs(i.path for i in items)
-		plan = planner.plan(items, cfg.template, lambda d: d in discs)
+		plan = planner.plan(items, cfg.template, lambda d: d in discs, separator=cfg.separator)
 		unreadable = index.errors()
 		unplaced = [Problem(PurePosixPath(p), f'unreadable: {e}') for p, e in unreadable.items()]
 		unplaced += [u for u in plan.unplaced if str(u.path) not in unreadable]
@@ -342,7 +343,7 @@ class Library:
 			self._wake.clear()
 
 	# --- helpers for the web layer
-	def preview(self, template: Template, album: str | None = None) -> dict:
+	def preview(self, template: Template, album: str | None = None, separator: str = '_') -> dict:
 		"""What the template would do with one album of the library (nothing is changed): the album folder the
 		files get and each file's name below it. Without `album` the first folder that has a placeable file is used."""
 		errors, warnings = validate(template)
@@ -361,13 +362,13 @@ class Library:
 		candidates = [album] if album in by_dir else sorted(by_dir)
 		choice, plan = '', planner.Plan()
 		for d in candidates:
-			p = planner.plan(by_dir[d], template)
+			p = planner.plan(by_dir[d], template, separator=separator)
 			if p.moves or p.in_place:
 				choice, plan = d, p
 				break
 		else:
 			choice = candidates[0] if candidates else ''
-			plan = planner.plan(by_dir.get(choice, []), template)
+			plan = planner.plan(by_dir.get(choice, []), template, separator=separator)
 		wanted = {str(m.src): m.dst for m in plan.moves}
 		problems = {str(p.path): p.reason for p in [*plan.unplaced, *plan.skipped]}
 		depth = len(template.folders)

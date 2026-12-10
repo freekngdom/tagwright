@@ -50,6 +50,12 @@ FORMATS = (
 )  # cleaned text; part before '/', zero-padded; leading integer; first 4 chars
 MAX_LEVELS = 4
 FORBIDDEN_LITERAL = re.compile(r'[/\\:*?"<>|\x00-\x1f]')
+DEFAULT_SEPARATOR = '_'  # between adjacent tag values and inside them (ADR 0139)
+
+
+def separator_ok(s: object) -> bool:
+	"""A usable value separator: 1-3 characters, none of them path-forbidden (a space is allowed)."""
+	return isinstance(s, str) and 1 <= len(s) <= 3 and not FORBIDDEN_LITERAL.search(s)
 
 
 class MissingTag(Exception):
@@ -210,9 +216,10 @@ def _value(tags: dict[str, str], tag: str) -> str:
 	return tags.get(tag, '')
 
 
-def _formatted(c: Chip, tags: dict[str, str]) -> str | None:
+def _formatted(c: Chip, tags: dict[str, str], separator: str = DEFAULT_SEPARATOR) -> str | None:
 	"""One chip's text, or None when its tag has no value in a usable format (the caller decides
-	whether that is an error or, for an optional group, a dropped group)."""
+	whether that is an error or, for an optional group, a dropped group). Cleaned values have
+	their word joins rendered with `separator` instead of clean()'s `_` (ADR 0139)."""
 	if not c.tag:
 		return c.text
 	raw = _value(tags, c.tag).strip() or (_value(tags, c.fallback).strip() if c.fallback else '')
@@ -224,8 +231,8 @@ def _formatted(c: Chip, tags: dict[str, str]) -> str | None:
 		n = _leading(raw)
 		return str(int(n)) if n else None
 	if c.fmt == 'year':
-		return clean(raw[:4])
-	return clean(raw)
+		return clean(raw[:4]).replace('_', separator)
+	return clean(raw).replace('_', separator)
 
 
 def _optional_runs(level: Level) -> list[list[Chip]]:
@@ -239,37 +246,53 @@ def _optional_runs(level: Level) -> list[list[Chip]]:
 	return runs
 
 
-def render_level(level: Level, tags: dict[str, str], folder: bool = False) -> str:
+def render_level(
+	level: Level, tags: dict[str, str], folder: bool = False, separator: str = DEFAULT_SEPARATOR
+) -> str:
 	"""One path component (or file name stem). Raises MissingTag when a required chip's tag is
 	empty — except in a folder level (folder=True), where an empty tag contributes "Unknown" in
 	place (ADR 0138). An optional run is a fallback chain: it prints up to and including the
 	first tag that resolves, plus literals trailing that tag inside the run, and nothing when no
-	tag in it resolves (a run of literals only always prints)."""
-	out = []
+	tag in it resolves (a run of literals only always prints). Two tag values rendered side by
+	side with no literal between them are joined with `separator` (ADR 0139)."""
+	out: list[str] = []
+	last_tag = False
+
+	def emit(v: str | None, is_tag: bool) -> None:
+		nonlocal last_tag
+		if not v:
+			return
+		if is_tag and last_tag:
+			out.append(separator)
+		out.append(v)
+		last_tag = is_tag
+
 	for run in _optional_runs(level):
 		if not run[0].optional:
 			c = run[0]
-			v = _formatted(c, tags)
+			v = _formatted(c, tags, separator)
 			if v is None or (folder and not v):
 				if not folder:
 					raise MissingTag(c.tag)
-				out.append('Unknown')
+				emit('Unknown', True)
 				continue
-			out.append(v)
+			emit(v, bool(c.tag))
 			continue
-		values = [_formatted(c, tags) for c in run]
+		values = [_formatted(c, tags, separator) for c in run]
 		winner = next(
 			(i for i, (c, v) in enumerate(zip(run, values, strict=True)) if c.tag and v), None
 		)
 		if winner is None:
 			if not any(c.tag for c in run):
-				out.extend(v or '' for v in values)
+				for c, v in zip(run, values, strict=True):
+					emit(v, bool(c.tag))
 			continue
-		out.extend(v or '' for v in values[: winner + 1])
+		for c, v in zip(run[: winner + 1], values[: winner + 1], strict=True):
+			emit(v, bool(c.tag))
 		for c, v in zip(run[winner + 1 :], values[winner + 1 :], strict=True):
 			if c.tag:
 				break
-			out.append(v or '')
+			emit(v, False)
 	return ''.join(out)
 
 
@@ -283,14 +306,21 @@ class Target:
 	extra: dict = field(default_factory=dict, compare=False)
 
 
-def target(t: Template, tags: dict[str, str], suffix: str = '.flac') -> Target:
+def target(
+	t: Template, tags: dict[str, str], suffix: str = '.flac', separator: str = DEFAULT_SEPARATOR
+) -> Target:
 	"""The folder levels, the disc folder and the file name of a file; raises MissingTag for a file
 	name or disc folder tag, or ValueError for an empty file name. A folder level never fails: an
 	empty one renders "Unknown" whole, an empty required tag in one contributes "Unknown" in place
 	(ADR 0138). `suffix` is the file's own extension."""
-	album_dir = tuple(render_level(level, tags, folder=True) or 'Unknown' for level in t.folders)
-	disc_dir = render_level(t.disc_folder, tags) if t.disc_folder is not None else ''
-	stem = render_level(t.filename, tags)
+	album_dir = tuple(
+		render_level(level, tags, folder=True, separator=separator) or 'Unknown'
+		for level in t.folders
+	)
+	disc_dir = (
+		render_level(t.disc_folder, tags, separator=separator) if t.disc_folder is not None else ''
+	)
+	stem = render_level(t.filename, tags, separator=separator)
 	if not stem or not all(album_dir):
 		raise ValueError('a name is empty after cleaning')
 	return Target(album_dir, disc_dir, f'{stem}{suffix}')

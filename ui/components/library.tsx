@@ -117,7 +117,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 	const mutate = (fn: (t: Tpl) => void) => { const t = clone(tpl); fn(t); setTpl(t) }
 
 	useEffect(() => {
-		const id = setTimeout(() => { post('/api/library/preview', { template: tpl }).then(setPrev, () => setPrev(null)) }, 400)
+		const id = setTimeout(() => { post('/api/library/preview', { template: tpl, separator: lib.separator ?? '_' }).then(setPrev, () => setPrev(null)) }, 400)
 		return () => clearTimeout(id)
 	}, [tpl])
 
@@ -186,12 +186,13 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" className="size-4 shrink-0" checked={lib.apply} onChange={e => setLib({ ...lib, apply: e.target.checked })} /> Apply changes</label>
 				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm">Cooldown (s)<Input type="number" min={0} className="ml-auto h-9 w-24 sm:ml-0 sm:h-8 sm:w-20" value={lib.cooldown} onChange={e => setLib({ ...lib, cooldown: e.target.value })} /></label>
 				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm">Check every (s)<Input type="number" min={10} className="ml-auto h-9 w-24 sm:ml-0 sm:h-8 sm:w-20" value={lib.interval} onChange={e => setLib({ ...lib, interval: e.target.value })} /></label>
+				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm" title="Between side-by-side tag values, and inside a tag value in place of its spaces (default _; a space works too)">Separator<Input type="text" maxLength={3} className="ml-auto h-9 w-16 font-mono sm:ml-0 sm:h-8 sm:w-16" value={lib.separator ?? '_'} onChange={e => setLib({ ...lib, separator: e.target.value })} /></label>
 			</div>
 			<p className="-mt-2 text-xs text-slate-500">With Apply off the library only reports what it would move. A file is acted on only after nothing in its folder has changed for the cooldown.</p>
 
 			<div>
 				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag once to select, again as optional, again to put back — then tap a row below, or drag)</span></div>
-				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value: related tags side by side (Album artist, Artist) fall back to the first that has a value, never both. An empty folder level becomes “Unknown”. Tap a placed chip to toggle it between default and optional; tap × to remove it.</p>
+				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value: related tags side by side (Album artist, Artist) fall back to the first that has a value, never both. An empty folder level becomes “Unknown”. The separator joins side-by-side values and replaces the spaces inside a tag value. Tap a placed chip to toggle it between default and optional; tap × to remove it.</p>
 				{picked && (
 					<p className="mb-1.5 text-xs leading-relaxed text-sky-800">
 						<span className="font-medium">{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}</span>
