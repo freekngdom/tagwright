@@ -205,7 +205,7 @@ class TestCustomTemplate:
 		assert str(run({'x.flac': tags(DATE='')}, t).moves[0].dst) == 'A/Al/T.flac'
 		assert str(run({'x.flac': tags(DATE='2020-05-06')}, t).moves[0].dst) == 'A/2020 - Al/T.flac'
 
-	def test_an_optional_folder_level_is_skipped_when_empty(self) -> None:
+	def test_an_all_optional_folder_level_is_invalid(self) -> None:
 		t = Template(
 			folders=(
 				(Chip('ALBUMARTIST'),),
@@ -214,7 +214,8 @@ class TestCustomTemplate:
 			),
 			filename=(Chip('TITLE'),),
 		)
-		assert str(run({'x.flac': tags(DATE='')}, t).moves[0].dst) == 'A/Al/T.flac'
+		assert template.validate(t)[0]  # refused before it can be saved (ADR 0135)
+		assert run({'x.flac': tags(DATE='')}, t).unplaced  # and an emptied level still refuses
 		assert str(run({'x.flac': tags(DATE='2020')}, t).moves[0].dst) == 'A/2020/Al/T.flac'
 
 	def test_an_optional_tag_with_a_fallback_uses_it(self) -> None:

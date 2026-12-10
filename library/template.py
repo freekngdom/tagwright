@@ -172,6 +172,12 @@ def validate(t: Template) -> tuple[list[str], list[str]]:
 				errors.append(f'{name}: text must be non-empty without / \\ : * ? " < > |')
 		if level and not any(c.tag for c in level):
 			errors.append(f'{name} needs at least one tag')
+		if (
+			name.startswith('folder level')
+			and any(c.tag for c in level)
+			and all(c.optional for c in level if c.tag)
+		):
+			errors.append(f'{name}: a folder level of only optional chips is invalid')
 		if any(run[0].optional and not any(c.tag for c in run) for run in _optional_runs(level)):
 			warnings.append(f'{name}: an optional group without a tag always prints')
 	tags = {c.tag for c in t.filename}
@@ -264,13 +270,7 @@ class Target:
 def target(t: Template, tags: dict[str, str], suffix: str = '.flac') -> Target:
 	"""The folder levels, the disc folder and the file name of a file; raises MissingTag, or ValueError for an
 	empty component (a title or album that is nothing but symbols). `suffix` is the file's own extension."""
-	levels = []
-	for level in t.folders:
-		rendered = render_level(level, tags)
-		# an all-optional level that emptied is skipped; a required tag's level still refuses below
-		if rendered or not all(c.optional for c in level if c.tag):
-			levels.append(rendered)
-	album_dir = tuple(levels)
+	album_dir = tuple(render_level(level, tags) for level in t.folders)
 	disc_dir = render_level(t.disc_folder, tags) if t.disc_folder is not None else ''
 	stem = render_level(t.filename, tags)
 	if not stem or not all(album_dir):

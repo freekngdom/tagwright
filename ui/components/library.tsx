@@ -174,7 +174,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 
 			<div>
 				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag, then tap a row below — or drag)</span></div>
-				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value — like a <span className="font-mono">[tag]</span> block — so “Disc ” and Disc can vanish together, and a folder level of only optional chips is skipped when empty. Tap a placed chip to edit, move or remove it.</p>
+				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value. A folder level of only optional chips is invalid. Tap a placed chip once to select it, twice to make it optional, a third time to unselect it; tap × to remove it.</p>
 				{picked && (
 					<p className="mb-1.5 flex items-center gap-2 text-xs text-sky-800">
 						<span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 font-medium">
@@ -221,10 +221,10 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 									const isPicked = picked?.src === r.key && picked.idx === i
 									const isSel = sel?.row === r.key && sel.idx === i
 									return (
-									<span key={i} draggable title={(c.tag ? `Tag: ${label(c.tag)} — tap to select, tap again to pick it up for moving` : `Literal text: “${c.text ?? ''}” — tap to edit, move or remove`) + (c.optional ? ' Optional group: prints only when its tag has a value.' : '')}
+									<span key={i} draggable title={(c.tag ? `Tag: ${label(c.tag)} — tap once to select, tap again to make it optional, tap a third time to unselect` : `Literal text: “${c.text ?? ''}” — tap once to select, tap again to make it optional, tap a third time to unselect`) + (c.optional ? ' Optional group: prints only when its tag has a value.' : '')}
 										onDragStart={() => setDrag({ src: r.key, idx: i, chip: c })}
 										onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(r.key) }} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(r.key, i) }}
-										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } setSel(isSel ? null : { row: r.key, idx: i }) }}
+										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } if (!isSel) { setSel({ row: r.key, idx: i }); return } if (!c.optional) { patch({ optional: true }); return } setSel(null) }}
 										className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:min-h-7 sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${isPicked ? 'ring-2 ring-sky-400 ring-offset-1' : ''} ${isSel ? 'ring-2 ring-sky-400' : ''}`}>
 										{chipText(c)}
 										<button title="Remove" onClick={e => { e.stopPropagation(); mutate(t => { rowOf(t, r.key).splice(i, 1) }); setSel(null); setPicked(null) }} className="grid size-6 place-items-center rounded-full opacity-60 hover:opacity-100 sm:size-auto sm:place-items-stretch"><X className="size-3.5 sm:size-3" /></button>

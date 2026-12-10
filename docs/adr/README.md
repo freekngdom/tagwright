@@ -178,7 +178,8 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Identify plan stacks on small screens | 0131 |
 | Tap-to-place in the library layout editor | 0132 |
 | A partial or open pipeline step opens its details and its fix | 0133 |
-| Optional chip groups in the layout template | 0134 |
+| Optional chip groups in the layout template | 0134 (folder-level skip superseded by 0135) |
+| Tap cycle for placed chips; all-optional folder levels invalid | 0135 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
