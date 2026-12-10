@@ -38,7 +38,12 @@ tags at all.
 - The transcode is decode-only (samples are untouched by the 16-bit WAV
   intermediate for measurement purposes; drcalc's algorithm works on the
   decoded signal either way), and the scratch files are deleted with the
-  run.
+  run. Transcoding is **one track at a time**, measured and deleted
+  before the next: an album transcoded whole is hundreds of MB (a
+  5-minute track alone is ~60MB), past the runtime image's 64M `/tmp`
+  tmpfs — the first implementation died on track 2 with "No space left
+  on device" in staging, where the smoke test's host `/tmp` never showed
+  it.
 - The fingerprint step has the analogous gap (fpscan does not decode
   Opus); identification already falls back to fpcalc (ADR 0122), and
   covering Opus in the fingerprint *write* path is left as future work.

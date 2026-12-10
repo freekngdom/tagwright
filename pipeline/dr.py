@@ -6,10 +6,11 @@ discs, whatever the disc folders are called), and leaves other
 tags, ReplayGain values and pictures alone. It recomputes every track; the result is deterministic.
 
 drcalc cannot decode Opus. An album with Opus tracks therefore goes through ffmpeg: each track is transcoded
-to a temporary WAV, measured by drcalc in report mode (JSON), and the tags are written with mutagen — track
-values per file, the album value as `round(mean(rounded track DRs))` over every measured track, exactly
-drcalc's own rule, so a mixed FLAC+Opus album gets one consistent ALBUM_DR. A FLAC-only album never takes
-this path and keeps the direct `--write-tags` run.
+to a temporary WAV (one at a time — an album of WAVs exceeds the 64M /tmp tmpfs), measured by drcalc in
+report mode (JSON), and the tags are written with mutagen — track values per file, the album value as
+`round(mean(rounded track DRs))` over every measured track, exactly drcalc's own rule, so a mixed
+FLAC+Opus album gets one consistent ALBUM_DR. A FLAC-only album never takes this path and keeps the direct
+`--write-tags` run.
 """
 
 import json
@@ -47,40 +48,45 @@ def _write_dr(path: Path, track_dr: int | None, album_dr: int | None) -> None:
 	audio.save()
 
 
-def _measure_opus(album: Path, files: list[Path], ctx: Context) -> list[tuple[Path, int]]:
-	"""Transcode the album's Opus tracks to WAV in a scratch dir, measure them with drcalc's JSON report,
-	and return [(opus path, rounded track DR)] for the ones it could measure."""
-	opus = [f for f in files if f.suffix.lower() == '.opus']
-	if not opus:
-		return []
-	ffmpeg = tool('ffmpeg')
-	drcalc = tool('drcalc')
-	results: list[tuple[Path, int]] = []
-	with tempfile.TemporaryDirectory(prefix='tagwright-dr-') as scratch:
-		dir_ = Path(scratch)
-		for i, src in enumerate(opus):
-			ctx.check()
-			dst = dir_ / f'track-{i:03d}.wav'
-			r = ctx.run(
-				[ffmpeg, '-y', '-v', 'error', '-i', str(src), '-c:a', 'pcm_s16le', str(dst)]
-			)
-			if r.returncode != 0:
-				raise StepError(f'opus decode failed for {src.name}: {tail(r.stdout)}')
-		measure = ctx.run([drcalc, '-f', 'json', str(dir_)])
+def _measure_one(scratch: Path, src: Path, index: int, ctx: Context) -> int:
+	"""Transcode one track to a scratch WAV, measure it, and delete the WAV.
+
+	One track at a time on purpose: a whole album transcoded at once is hundreds of MB, past the
+	64M /tmp tmpfs (a single 5-minute track is ~60MB and fits)."""
+	dst = scratch / f'track-{index:03d}.wav'
+	try:
+		ctx.check()
+		r = ctx.run(
+			[tool('ffmpeg'), '-y', '-v', 'error', '-i', str(src), '-c:a', 'pcm_s16le', str(dst)]
+		)
+		if r.returncode != 0:
+			raise StepError(f'opus decode failed for {src.name}: {tail(r.stdout)}')
+		measure = ctx.run([tool('drcalc'), '-f', 'json', str(dst)])
 		if measure.returncode != 0:
 			raise StepError(f'drcalc exited with code {measure.returncode}: {tail(measure.stdout)}')
 		try:
 			report = json.loads(measure.stdout)
-		except ValueError as e:
+			value = report[0]['tracks'][0].get('dr') if report else None
+		except (ValueError, KeyError, IndexError, TypeError) as e:
 			raise StepError(f'drcalc JSON report unreadable: {tail(measure.stdout)}') from e
-		by_name = {}
-		for entry in report:
-			for track in entry.get('tracks') or []:
-				by_name[Path(track.get('filename', '')).name] = track.get('dr')
+		return int(value) if value else 0
+	finally:
+		dst.unlink(missing_ok=True)
+
+
+def _measure_opus(album: Path, files: list[Path], ctx: Context) -> list[tuple[Path, int]]:
+	"""Measure the album's Opus tracks one at a time, returning [(opus path, rounded track DR)]
+	for the ones drcalc could measure."""
+	opus = [f for f in files if f.suffix.lower() == '.opus']
+	if not opus:
+		return []
+	results: list[tuple[Path, int]] = []
+	with tempfile.TemporaryDirectory(prefix='tagwright-dr-') as scratch:
+		dir_ = Path(scratch)
 		for i, src in enumerate(opus):
-			value = by_name.get(f'track-{i:03d}.wav')
+			value = _measure_one(dir_, src, i, ctx)
 			if value:
-				results.append((src, int(value)))
+				results.append((src, value))
 	return results
 
 

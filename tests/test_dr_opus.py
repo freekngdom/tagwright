@@ -62,26 +62,20 @@ def test_album_dr_is_the_mean_of_rounded_track_values() -> None:
 def test_opus_album_gets_track_and_album_dr(
 	ctx: Context, install: Install, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-	dr_by_name = {'track-000.wav': 9, 'track-001.wav': 12}
-
-	def fake_ffmpeg(
-		body: str,
-	) -> None:  # transcode = copy bytes; presence of the wav is what matters
-		install('ffmpeg', body)
-
-	def fake_drcalc() -> None:
-		install(
-			'drcalc',
-			'import json\n'
-			'report = [{"path": args[-1], "dr": 10, "tracks": ['
-			+ ', '.join(f'{{"filename": "{k}", "dr": {v}}}' for k, v in dr_by_name.items())
-			+ ']}]\nprint(json.dumps(report))\n',
-		)
-
-	fake_ffmpeg(
-		'from pathlib import Path; Path(args[-1]).write_bytes(Path(args[args.index("-i") + 1]).read_bytes())'
+	# One track at a time (ADR 0125): ffmpeg writes the wav, drcalc measures that one file,
+	# and the wav must be gone before the next track (the 64M /tmp tmpfs cannot hold an album).
+	install(
+		'ffmpeg',
+		f'open({str(tmp_path / "ffmpeg.log")!r}, "a").write(args[-1] + "\\n"); '
+		'from pathlib import Path; Path(args[-1]).write_bytes(b"wav")',
 	)
-	fake_drcalc()
+	install(
+		'drcalc',
+		'import json\n'
+		f'seen = open({str(tmp_path / "ffmpeg.log")!r}).read().splitlines()\n'
+		'value = 9 if seen[-1].endswith("track-000.wav") else 12\n'
+		'print(json.dumps([{"path": args[-1], "dr": 10, "tracks": [{"filename": args[-1], "dr": value}]}]))\n',
+	)
 	album = tmp_path / 'album'
 	_opus(album / '01.opus', 'One')
 	_opus(album / '02.opus', 'Two')
@@ -93,6 +87,7 @@ def test_opus_album_gets_track_and_album_dr(
 	assert tags1['DYNAMIC_RANGE'] == ['09'] and tags1['ALBUM_DR'] == ['10']
 	assert tags2['DYNAMIC_RANGE'] == ['12'] and tags2['ALBUM_DR'] == ['10']
 	assert tags1['TITLE'] == ['One']  # other tags survive
+	assert not list(tmp_path.rglob('track-*.wav'))  # scratch wavs are deleted per track
 
 
 def test_flac_only_album_keeps_the_direct_drcalc_call(
