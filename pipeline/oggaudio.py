@@ -7,6 +7,7 @@ the pictures, which live in `METADATA_BLOCK_PICTURE` comments.
 
 import base64
 import binascii
+import io
 from pathlib import Path
 
 from mutagen.flac import Picture
@@ -32,7 +33,7 @@ def _picture_of(block: str) -> Picture | None:
 		return None
 	pic = Picture()
 	try:
-		pic.load(raw)
+		pic.load(io.BytesIO(raw))  # mutagen's Picture.load reads from a stream, not bytes
 	except Exception:
 		return None
 	return pic
