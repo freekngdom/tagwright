@@ -242,11 +242,11 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 									const isPicked = picked?.src === r.key && picked.idx === i
 									const isSel = sel?.row === r.key && sel.idx === i
 									return (
-									<span key={i} draggable title={(c.tag ? `Tag: ${label(c.tag)} — tap to toggle between default and optional` : `Literal text: “${c.text ?? ''}” — tap to toggle between default and optional`) + (c.optional ? ' Optional group: prints only when its tag has a value.' : '')}
+									<span key={c.tag ?? `text:${c.text}:${i}`} draggable title={(c.tag ? `Tag: ${label(c.tag)} — tap to toggle between default and optional` : `Literal text: “${c.text ?? ''}” — tap to toggle between default and optional`) + (c.optional ? ' Optional group: prints only when its tag has a value.' : '')}
 										onDragStart={() => setDrag({ src: r.key, idx: i, chip: c })}
 										onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(r.key) }} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(r.key, i) }}
 										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } mutate(t => { rowOf(t, r.key)[i].optional = !c.optional }); setSel({ row: r.key, idx: i }) }}
-										className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:min-h-7 sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${c.optional ? 'opacity-80 outline-2 outline-dotted outline-sky-500 outline-offset-1' : ''} ${isPicked ? 'ring-2 ring-sky-400 ring-offset-1' : ''} ${isSel ? 'ring-2 ring-sky-400' : ''}`}>
+										className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:min-h-7 sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${c.optional ? 'opacity-80 outline-2 outline-dotted outline-sky-500' : ''} ${isPicked ? 'ring-2 ring-sky-400 ring-offset-1' : ''} ${isSel ? 'ring-2 ring-sky-400' : ''}`}>
 										{chipText(c)}
 										<button title="Remove" onClick={e => { e.stopPropagation(); mutate(t => { rowOf(t, r.key).splice(i, 1) }); setSel(null); setPicked(null) }} className="grid size-6 place-items-center rounded-full opacity-60 hover:opacity-100 sm:size-auto sm:place-items-stretch"><X className="size-3.5 sm:size-3" /></button>
 									</span>
