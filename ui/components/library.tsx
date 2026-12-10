@@ -111,6 +111,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 	const tpl: Tpl = lib.template, pal: Pal[] = lib.palette
 	const label = (k?: string) => pal.find(p => p.key === k)?.label || k || ''
 	const [drag, setDrag] = useState<Drag | null>(null), [over, setOver] = useState<string>(''), [sel, setSel] = useState<{ row: string; idx: number } | null>(null)
+	const [picked, setPicked] = useState<Drag | null>(null)
 	const [prev, setPrev] = useState<any>(null)
 	const setTpl = (t: Tpl) => setLib({ ...lib, template: t })
 	const mutate = (fn: (t: Tpl) => void) => { const t = clone(tpl); fn(t); setTpl(t) }
@@ -120,10 +121,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 		return () => clearTimeout(id)
 	}, [tpl])
 
-	const drop = (row: string, at: number) => {
-		const d = drag
-		setDrag(null); setOver('')
-		if (!d) return
+	const place = (d: Drag, row: string, at: number) => {
 		mutate(t => {
 			if (d.src !== 'palette') {
 				const src = rowOf(t, d.src)
@@ -133,6 +131,28 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 			rowOf(t, row).splice(at, 0, d.chip)
 		})
 		setSel(null)
+	}
+	const drop = (row: string, at: number) => {
+		const d = drag
+		setDrag(null); setOver('')
+		if (d) place(d, row, at)
+	}
+	// Tap-to-place (ADR 0132): HTML5 drag does not fire from touch. Tap a palette
+	// tag (or an existing chip) to pick it up, then tap a row box to place it
+	// there — any tag into any row, in order. Tapping the picked chip again
+	// puts it back; tapping a row with nothing picked selects its first chip.
+	const tapChip = (d: Drag, isSel: boolean) => {
+		if (isSel) { setPicked(null); setSel(null); return }
+		setPicked(d)
+	}
+	const tapRow = (row: string, at: number, chips: Chip[]) => {
+		if (picked) {
+			place(picked, row, at)
+			setPicked(null)
+			return
+		}
+		if (chips.length && !sel) setSel({ row, idx: 0 })
+		else if (sel?.row === row) setSel(null)
 	}
 	const rows = [...tpl.folders.map((_, i) => ({ key: 'f' + i, name: `Folder level ${i + 1}` })), ...(tpl.disc_folder ? [{ key: 'disc', name: 'Disc folder (multi-disc albums only)' }] : []), { key: 'file', name: 'File name (the extension is added)' }]
 	const chipText = (c: Chip) => (c.tag ? label(c.tag) + (c.fmt && c.fmt !== 'text' ? ` · ${c.fmt === 'num' ? `#${c.pad || ''}` : c.fmt}` : '') + (c.fallback ? ` / ${label(c.fallback)}` : '') : `“${c.text}”`)
@@ -150,10 +170,31 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 			<p className="-mt-2 text-xs text-slate-500">With Apply off the library only reports what it would move. A file is acted on only after nothing in its folder has changed for the cooldown.</p>
 
 			<div>
-				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(drag into a row below)</span></div>
+				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag, then tap a row below — or drag)</span></div>
+				{picked && (
+					<p className="mb-1.5 flex items-center gap-2 text-xs text-sky-800">
+						<span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 font-medium">
+							{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}
+						</span>
+						<span>picked — tap a row box to place it there</span>
+						<button type="button" onClick={() => setPicked(null)} className="ml-auto min-h-8 rounded-full border border-sky-300 bg-white px-3 py-1 font-medium">Put back</button>
+					</p>
+				)}
 				<div className="flex flex-wrap gap-1.5">
-					{pal.map(p => <span key={p.key} draggable onDragStart={() => setDrag({ src: 'palette', idx: 0, chip: { tag: p.key, fmt: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 'num' : p.key === 'DATE' || p.key === 'ORIGINALDATE' ? 'year' : 'text', pad: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 2 : 0 } })} className="inline-flex cursor-grab items-center gap-1 rounded-full border border-slate-300 bg-white px-2.5 py-1.5 text-xs hover:bg-slate-50 sm:py-0.5"><GripVertical className="size-3 text-slate-400" />{p.label}</span>)}
-					<span draggable onDragStart={() => setDrag({ src: 'palette', idx: 0, chip: { text: '_' } })} className="inline-flex cursor-grab items-center gap-1 rounded-full border border-dashed border-slate-400 bg-white px-2.5 py-1.5 text-xs hover:bg-slate-50 sm:py-0.5"><GripVertical className="size-3 text-slate-400" />Text</span>
+					{pal.map(p => {
+						const chip: Chip = { tag: p.key, fmt: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 'num' : p.key === 'DATE' || p.key === 'ORIGINALDATE' ? 'year' : 'text', pad: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 2 : 0 }
+						const isPicked = picked?.src === 'palette' && picked.chip.tag === p.key
+						return (
+							<button key={p.key} type="button" draggable onDragStart={() => setDrag({ src: 'palette', idx: 0, chip })} onClick={() => tapChip({ src: 'palette', idx: 0, chip }, isPicked)} aria-pressed={isPicked}
+								className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full border px-3 py-1.5 text-xs sm:min-h-7 sm:py-0.5 ${isPicked ? 'border-sky-500 bg-sky-100 font-medium text-sky-900 ring-2 ring-sky-300' : 'border-slate-300 bg-white hover:bg-slate-50'}`}>
+								<GripVertical className="size-3 text-slate-400" />{p.label}
+							</button>
+						)
+					})}
+					<button type="button" draggable onDragStart={() => setDrag({ src: 'palette', idx: 0, chip: { text: '_' } })} onClick={() => tapChip({ src: 'palette', idx: 0, chip: { text: '_' } }, picked?.src === 'palette' && !picked.chip.tag)} aria-pressed={picked?.src === 'palette' && !picked.chip.tag}
+						className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-xs sm:min-h-7 sm:py-0.5 ${picked?.src === 'palette' && !picked.chip.tag ? 'border-sky-500 bg-sky-100 font-medium text-sky-900 ring-2 ring-sky-300' : 'border-slate-400 bg-white hover:bg-slate-50'}`}>
+						<GripVertical className="size-3 text-slate-400" />Text
+					</button>
 				</div>
 			</div>
 
@@ -166,16 +207,25 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 							{r.key.startsWith('f') && tpl.folders.length > 1 && <button title="Remove this level" onClick={() => { mutate(t => { t.folders.splice(+r.key.slice(1), 1) }); setSel(null) }} className="ml-auto grid size-8 place-items-center rounded-full text-slate-400 hover:text-rose-600 sm:hidden"><X className="size-4" /></button>}
 							{r.key === 'disc' && <button title="No disc folder" onClick={() => { mutate(t => { t.disc_folder = null }); setSel(null) }} className="ml-auto grid size-8 place-items-center rounded-full text-slate-400 hover:text-rose-600 sm:hidden"><X className="size-4" /></button>}
 							</div>
-							<div onDragOver={e => { e.preventDefault(); setOver(r.key) }} onDragLeave={() => setOver('')} onDrop={e => { e.preventDefault(); drop(r.key, chips.length) }}
-								className={`flex min-h-11 flex-1 flex-wrap items-center gap-1 rounded-lg border px-1.5 py-1.5 sm:min-h-9 ${over === r.key ? 'border-sky-400 bg-sky-50' : 'border-slate-300 bg-slate-50'}`}>
-								{chips.length === 0 && <span className="px-1 text-xs text-slate-400">drop tags here</span>}
-								{chips.map((c, i) => (
-									<span key={i} draggable onDragStart={() => setDrag({ src: r.key, idx: i, chip: c })} onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(r.key) }} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(r.key, i) }} onClick={() => setSel(sel?.row === r.key && sel.idx === i ? null : { row: r.key, idx: i })}
-										className={`inline-flex cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${sel?.row === r.key && sel.idx === i ? 'ring-2 ring-sky-400' : ''}`}>
+							<div role="button" tabIndex={0} aria-label={`${r.name}: tap to place the picked tag here, or tap to select its first chip`}
+								onClick={() => tapRow(r.key, chips.length, chips)}
+								onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapRow(r.key, chips.length, chips) } }}
+								onDragOver={e => { e.preventDefault(); setOver(r.key) }} onDragLeave={() => setOver('')} onDrop={e => { e.preventDefault(); drop(r.key, chips.length) }}
+								className={`flex min-h-11 flex-1 flex-wrap items-center gap-1 rounded-lg border px-1.5 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-sky-400 sm:min-h-9 ${picked ? 'border-sky-400 bg-sky-50/60' : ''} ${over === r.key ? 'border-sky-400 bg-sky-50' : 'border-slate-300 bg-slate-50'}`}>
+								{chips.length === 0 && <span className="px-1 text-xs text-slate-400">{picked ? 'tap to place here' : 'drop tags here'}</span>}
+								{chips.map((c, i) => {
+									const isPicked = picked?.src === r.key && picked.idx === i
+									const isSel = sel?.row === r.key && sel.idx === i
+									return (
+									<span key={i} draggable onDragStart={() => setDrag({ src: r.key, idx: i, chip: c })}
+										onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(r.key) }} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(r.key, i) }}
+										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } setSel(isSel ? null : { row: r.key, idx: i }) }}
+										className={`inline-flex cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${isPicked ? 'ring-2 ring-sky-400 ring-offset-1' : ''} ${isSel ? 'ring-2 ring-sky-400' : ''}`}>
 										{chipText(c)}
-										<button title="Remove" onClick={e => { e.stopPropagation(); mutate(t => { rowOf(t, r.key).splice(i, 1) }); setSel(null) }} className="grid size-6 place-items-center rounded-full opacity-60 hover:opacity-100 sm:size-auto sm:place-items-stretch"><X className="size-3.5 sm:size-3" /></button>
+										<button title="Remove" onClick={e => { e.stopPropagation(); mutate(t => { rowOf(t, r.key).splice(i, 1) }); setSel(null); setPicked(null) }} className="grid size-6 place-items-center rounded-full opacity-60 hover:opacity-100 sm:size-auto sm:place-items-stretch"><X className="size-3.5 sm:size-3" /></button>
 									</span>
-								))}
+									)
+								})}
 							</div>
 							{r.key.startsWith('f') && tpl.folders.length > 1 && <button title="Remove this level" onClick={() => { mutate(t => { t.folders.splice(+r.key.slice(1), 1) }); setSel(null) }} className="grid size-8 shrink-0 place-items-center rounded-full text-slate-400 hover:text-rose-600 max-sm:hidden"><X className="size-4" /></button>}
 							{r.key === 'disc' && <button title="No disc folder" onClick={() => { mutate(t => { t.disc_folder = null }); setSel(null) }} className="grid size-8 shrink-0 place-items-center rounded-full text-slate-400 hover:text-rose-600 max-sm:hidden"><X className="size-4" /></button>}
@@ -183,9 +233,9 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 					)
 				})}
 				<div className="flex flex-wrap gap-2 sm:pl-[11.5rem]">
-					{tpl.folders.length < 4 && <Button size="xs" variant="outline" onClick={() => mutate(t => { t.folders.push([]) })}><Plus className="size-3" />Folder level</Button>}
-					{!tpl.disc_folder && <Button size="xs" variant="outline" onClick={() => mutate(t => { t.disc_folder = [{ text: 'Disc ' }, { tag: 'DISCNUMBER', fmt: 'int' }] })}><Plus className="size-3" />Disc folder</Button>}
-					<Button size="xs" variant="ghost" onClick={() => { setTpl(clone(lib.default_template)); setSel(null) }}>Reset to bliss default</Button>
+					{tpl.folders.length < 4 && <Button size="sm" variant="outline" className="min-h-10 sm:min-h-7" onClick={() => mutate(t => { t.folders.push([]) })}><Plus className="size-3" />Folder level</Button>}
+					{!tpl.disc_folder && <Button size="sm" variant="outline" className="min-h-10 sm:min-h-7" onClick={() => mutate(t => { t.disc_folder = [{ text: 'Disc ' }, { tag: 'DISCNUMBER', fmt: 'int' }] })}><Plus className="size-3" />Disc folder</Button>}
+					<Button size="sm" variant="ghost" className="min-h-10 sm:min-h-7" onClick={() => { setTpl(clone(lib.default_template)); setSel(null); setPicked(null) }}>Reset to bliss default</Button>
 				</div>
 			</div>
 
