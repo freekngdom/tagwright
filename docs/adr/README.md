@@ -175,6 +175,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Identify-by-fingerprint UI | 0128 |
 | General image search artwork source | 0129 |
 | Confirm before re-running fixes on a fixed album | 0130 |
+| Identify plan stacks on small screens | 0131 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
