@@ -121,7 +121,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 	useEffect(() => {
 		const id = setTimeout(() => { post('/api/library/preview', { template: tpl, separator: lib.separator ?? '_' }).then(setPrev, () => setPrev(null)) }, 400)
 		return () => clearTimeout(id)
-	}, [tpl])
+	}, [tpl, lib.separator])  // the separator changes the preview too: re-ask when it changes
 
 	// No tag twice in the same box (ADR 0137): reuse in another row is fine.
 	const canPlace = (d: Drag, row: string) => {
