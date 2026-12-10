@@ -1,9 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { GripVertical, Plus, RotateCw, X } from 'lucide-react'
+import { GripVertical, Info, Plus, RotateCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Shell } from '@/components/dialogs'
 import { Chip, LibraryStatus, Tpl, api, post } from '@/lib/api'
@@ -112,6 +113,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 	const label = (k?: string) => pal.find(p => p.key === k)?.label || k || ''
 	const [drag, setDrag] = useState<Drag | null>(null), [over, setOver] = useState<string>(''), [sel, setSel] = useState<{ row: string; idx: number } | null>(null)
 	const [picked, setPicked] = useState<Drag | null>(null)
+	const [infoOpen, setInfoOpen] = useState(false)  // the "About tags and rows" popup (info button)
 	const [prev, setPrev] = useState<any>(null)
 	const setTpl = (t: Tpl) => setLib({ ...lib, template: t })
 	const mutate = (fn: (t: Tpl) => void) => { const t = clone(tpl); fn(t); setTpl(t) }
@@ -191,14 +193,18 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 			<p className="-mt-2 text-xs text-slate-500">With Apply off the library only reports what it would move. A file is acted on only after nothing in its folder has changed for the cooldown.</p>
 
 			<div>
-				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag once to select, again as optional, again to put back — then tap a row below, or drag)</span></div>
-				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value: related tags side by side (Album artist, Artist) fall back to the first that has a value, never both. An empty folder level becomes “Unknown”, and a solid tag before an optional one is skipped when empty and the optional has a value. The separator joins side-by-side values and replaces the spaces inside a tag value. Tap a placed chip to toggle it between default and optional; tap × to remove it.</p>
-				{picked && (
+				<div className="mb-1 flex flex-wrap items-center gap-1.5 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag once to select, again as optional, again to put back — then tap a row below, or drag)</span><button type="button" onClick={() => setInfoOpen(true)} aria-label="About tags and rows" title="About tags and rows" className="grid size-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Info className="size-4" /></button></div>
+				{picked ? (
 					<p className="mb-1.5 text-xs leading-relaxed text-sky-800">
 						<span className="font-medium">{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}</span>
 						{picked.chip.optional ? ' selected as optional — tap a row to place it' : ' selected — tap a row to place it, tap it again for optional'}
 					</p>
-				)}
+				) : sel && selChip ? (
+					<p className="mb-1.5 text-xs leading-relaxed text-sky-800">
+						<span className="font-medium">{chipText(selChip)}</span>
+						{` selected in ${rows.find(r => r.key === sel.row)?.name ?? sel.row} — ${selChip.optional ? 'optional' : 'default'} · tap the chip to toggle optional`}
+					</p>
+				) : null}
 				<div className="flex flex-wrap gap-1.5">
 					{pal.map(p => {
 						const chip: Chip = { tag: p.key, fmt: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 'num' : p.key === 'DATE' || p.key === 'ORIGINALDATE' ? 'year' : 'text', pad: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 2 : 0 }
@@ -297,6 +303,37 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 					{!prev.files?.length && !prev.errors?.length && <p className="text-slate-400">No albums in the library yet.</p>}
 				</div>
 			)}
+
+			<Dialog open={infoOpen} onOpenChange={setInfoOpen}>
+				<DialogContent className="sm:max-w-[32rem]">
+					<DialogHeader>
+						<DialogTitle>Tags and rows</DialogTitle>
+						<DialogDescription>How the layout editor’s chips work.</DialogDescription>
+					</DialogHeader>
+					<div className="space-y-3 text-sm leading-relaxed text-slate-700">
+						<div className="rounded-lg bg-sky-50 p-3 text-sky-950">
+							<p className="mb-1 text-xs font-medium uppercase tracking-wider text-sky-700">Current selection</p>
+							{picked ? (
+								<p><span className="font-medium">{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}</span>
+									{picked.chip.optional
+										? ' is picked up as optional (softer, dotted outline) — tap a row box to place it there, or tap it again to put it back.'
+										: ' is picked up — tap a row box to place it there, tap it again to pick it up as optional, or a third time to put it back.'}
+								</p>
+							) : sel && selChip ? (
+								<p><span className="font-medium">{chipText(selChip)}</span>
+									{` in ${rows.find(r => r.key === sel.row)?.name ?? sel.row} — ${selChip.optional ? 'optional: it prints only with its group, as a fallback chain (first value wins).' : 'default: it always prints; in a folder level an empty value becomes “Unknown”.'} Tap the chip to toggle it between default and optional; its controls are in the panel below the rows.`}
+								</p>
+							) : (
+								<p>Nothing is selected right now. Tap a palette tag above to pick it up, or tap a placed chip to select it — this section then describes that chip.</p>
+							)}
+						</div>
+						<p>Dark chips are <strong>tags</strong> filled from each file. Dashed chips are <strong>literal text</strong> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get.</p>
+						<p>Mark consecutive chips <strong>Optional</strong> to make a group that only prints when its tag has a value: related tags side by side (Album artist, Artist) fall back to the first that has a value, never both. An empty folder level becomes “Unknown”, and a solid tag before an optional one is skipped when empty and the optional has a value.</p>
+						<p>The separator joins side-by-side values and replaces the spaces inside a tag value.</p>
+						<p>Tap a placed chip to toggle it between default and optional; tap × to remove it. The same tag cannot appear twice in one row, but may be reused in another row.</p>
+					</div>
+				</DialogContent>
+			</Dialog>
 		</div>
 	)
 }
