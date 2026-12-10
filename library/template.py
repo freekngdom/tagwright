@@ -5,6 +5,8 @@ albums, and the file name. A chip is a tag with a format, or literal text. The d
 the discogs `bliss.py`: `<album artist>/<album [version]>[/Disc <n>]/<disc>_<track>_<title>.flac`.
 Tag values go through `pipeline.naming.clean()`, so names stay exactly what existing libraries were built with.
 An empty tag never gets a placeholder: the file is "unplaced" until the tag is set (ADR 0010).
+Optional chip groups are the deliberate exception: they print only when their tags have values
+(ADR 0134).
 """
 
 import re
@@ -17,6 +19,8 @@ from pipeline.naming import clean
 PALETTE: dict[str, str] = {
 	'ALBUMARTIST': 'Album artist',
 	'ARTIST': 'Artist',
+	'ALBUMARTISTSORT': 'Sort album artist',
+	'ARTISTINITIAL': 'Artist initial',
 	'ALBUM': 'Album',
 	'VERSION': 'Version',
 	'ALBUM_VERSION': 'Album + version',
@@ -30,8 +34,13 @@ PALETTE: dict[str, str] = {
 	'TITLE': 'Title',
 	'DISCSUBTITLE': 'Disc subtitle',
 }
-# What the index stores per file: the palette (without the composite) and what multi-disc detection reads.
-INDEXED_TAGS = (*(k for k in PALETTE if k != 'ALBUM_VERSION'), 'DISCTOTAL', 'TOTALDISCS')
+# What the index stores per file: the palette (without the composites, which `_value` computes) and
+# what multi-disc detection reads.
+INDEXED_TAGS = (
+	*(k for k in PALETTE if k not in ('ALBUM_VERSION', 'ARTISTINITIAL')),
+	'DISCTOTAL',
+	'TOTALDISCS',
+)
 FORMATS = (
 	'text',
 	'num',
@@ -57,15 +66,23 @@ class Chip:
 	fmt: str = 'text'
 	pad: int = 0  # zero padding for fmt 'num'
 	fallback: str = ''  # another PALETTE key used when the tag is empty (off by default, ADR 0010)
+	optional: bool = (
+		False  # part of an optional group: printed only when its tags have values (ADR 0134)
+	)
 
 	def to_dict(self) -> dict:
 		if not self.tag:
-			return {'text': self.text}
-		d: dict = {'tag': self.tag, 'fmt': self.fmt}
+			d: dict = {'text': self.text}
+			if self.optional:
+				d['optional'] = True
+			return d
+		d = {'tag': self.tag, 'fmt': self.fmt}
 		if self.pad:
 			d['pad'] = self.pad
 		if self.fallback:
 			d['fallback'] = self.fallback
+		if self.optional:
+			d['optional'] = True
 		return d
 
 	@staticmethod
@@ -76,6 +93,7 @@ class Chip:
 			fmt=str(d.get('fmt', 'text')),
 			pad=int(d.get('pad', 0) or 0),
 			fallback=str(d.get('fallback', '')),
+			optional=bool(d.get('optional', False)),
 		)
 
 
@@ -154,6 +172,8 @@ def validate(t: Template) -> tuple[list[str], list[str]]:
 				errors.append(f'{name}: text must be non-empty without / \\ : * ? " < > |')
 		if level and not any(c.tag for c in level):
 			errors.append(f'{name} needs at least one tag')
+		if any(run[0].optional and not any(c.tag for c in run) for run in _optional_runs(level)):
+			warnings.append(f'{name}: an optional group without a tag always prints')
 	tags = {c.tag for c in t.filename}
 	if 'TITLE' not in tags:
 		warnings.append('the file name has no title: names are less readable')
@@ -177,32 +197,57 @@ def _value(tags: dict[str, str], tag: str) -> str:
 	if tag == 'ALBUM_VERSION':
 		album, version = tags.get('ALBUM', ''), tags.get('VERSION', '')
 		return f'{album} {version}' if album and version and version not in album else album
+	if tag == 'ARTISTINITIAL':
+		base = re.sub(r'^the\s+', '', tags.get('ALBUMARTIST', '').strip(), flags=re.I)
+		return base[0].upper() if base else ''
 	return tags.get(tag, '')
 
 
-def render_level(level: Level, tags: dict[str, str]) -> str:
-	"""One path component (or file name stem). Raises MissingTag when a chip's tag is empty."""
-	out = []
+def _formatted(c: Chip, tags: dict[str, str]) -> str | None:
+	"""One chip's text, or None when its tag has no value in a usable format (the caller decides
+	whether that is an error or, for an optional group, a dropped group)."""
+	if not c.tag:
+		return c.text
+	raw = _value(tags, c.tag).strip() or (_value(tags, c.fallback).strip() if c.fallback else '')
+	if not raw:
+		return None
+	if c.fmt == 'num':
+		return raw.split('/')[0].zfill(c.pad)
+	if c.fmt == 'int':
+		n = _leading(raw)
+		return str(int(n)) if n else None
+	if c.fmt == 'year':
+		return clean(raw[:4])
+	return clean(raw)
+
+
+def _optional_runs(level: Level) -> list[list[Chip]]:
+	"""The level split at its optional groups: each maximal run of consecutive optional chips."""
+	runs: list[list[Chip]] = []
 	for c in level:
-		if not c.tag:
-			out.append(c.text)
-			continue
-		raw = _value(tags, c.tag).strip() or (
-			_value(tags, c.fallback).strip() if c.fallback else ''
-		)
-		if not raw:
-			raise MissingTag(c.tag)
-		if c.fmt == 'num':
-			out.append(raw.split('/')[0].zfill(c.pad))
-		elif c.fmt == 'int':
-			n = _leading(raw)
-			if not n:
-				raise MissingTag(c.tag)
-			out.append(str(int(n)))
-		elif c.fmt == 'year':
-			out.append(clean(raw[:4]))
+		if c.optional and runs and runs[-1] and runs[-1][-1].optional:
+			runs[-1].append(c)
 		else:
-			out.append(clean(raw))
+			runs.append([c])
+	return runs
+
+
+def render_level(level: Level, tags: dict[str, str]) -> str:
+	"""One path component (or file name stem). Raises MissingTag when a required chip's tag is
+	empty; an optional group whose tag(s) are empty prints nothing at all (ADR 0134)."""
+	out = []
+	for run in _optional_runs(level):
+		if not run[0].optional:
+			c = run[0]
+			v = _formatted(c, tags)
+			if v is None:
+				raise MissingTag(c.tag)
+			out.append(v)
+			continue
+		values = [_formatted(c, tags) for c in run]
+		if any(c.tag and not v for c, v in zip(run, values, strict=True)):
+			continue  # a group with an empty tag is dropped whole, literals included
+		out.extend(v or '' for v in values)
 	return ''.join(out)
 
 
@@ -219,7 +264,13 @@ class Target:
 def target(t: Template, tags: dict[str, str], suffix: str = '.flac') -> Target:
 	"""The folder levels, the disc folder and the file name of a file; raises MissingTag, or ValueError for an
 	empty component (a title or album that is nothing but symbols). `suffix` is the file's own extension."""
-	album_dir = tuple(render_level(level, tags) for level in t.folders)
+	levels = []
+	for level in t.folders:
+		rendered = render_level(level, tags)
+		# an all-optional level that emptied is skipped; a required tag's level still refuses below
+		if rendered or not all(c.optional for c in level if c.tag):
+			levels.append(rendered)
+	album_dir = tuple(levels)
 	disc_dir = render_level(t.disc_folder, tags) if t.disc_folder is not None else ''
 	stem = render_level(t.filename, tags)
 	if not stem or not all(album_dir):

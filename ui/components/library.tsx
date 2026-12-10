@@ -155,7 +155,10 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 		else if (sel?.row === row) setSel(null)
 	}
 	const rows = [...tpl.folders.map((_, i) => ({ key: 'f' + i, name: `Folder level ${i + 1}` })), ...(tpl.disc_folder ? [{ key: 'disc', name: 'Disc folder (multi-disc albums only)' }] : []), { key: 'file', name: 'File name (the extension is added)' }]
-	const chipText = (c: Chip) => (c.tag ? label(c.tag) + (c.fmt && c.fmt !== 'text' ? ` · ${c.fmt === 'num' ? `#${c.pad || ''}` : c.fmt}` : '') + (c.fallback ? ` / ${label(c.fallback)}` : '') : `“${c.text}”`)
+	const chipText = (c: Chip) => {
+		const base = c.tag ? label(c.tag) + (c.fmt && c.fmt !== 'text' ? ` · ${c.fmt === 'num' ? `#${c.pad || ''}` : c.fmt}` : '') + (c.fallback ? ` / ${label(c.fallback)}` : '') : `“${c.text}”`
+		return base + (c.optional ? ' · optional' : '')
+	}
 	const selChip = sel ? rowOf(tpl, sel.row)?.[sel.idx] : undefined
 	const patch = (p: Partial<Chip>) => sel && mutate(t => { Object.assign(rowOf(t, sel.row)[sel.idx], p) })
 	const field = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-sm'
@@ -171,7 +174,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 
 			<div>
 				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag, then tap a row below — or drag)</span></div>
-				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Tap a placed chip to edit, move or remove it.</p>
+				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value — like Strawberry’s <span className="font-mono">[tag]</span> blocks — so “Disc ” and Disc can vanish together, and a folder level of only optional chips is skipped when empty. Tap a placed chip to edit, move or remove it.</p>
 				{picked && (
 					<p className="mb-1.5 flex items-center gap-2 text-xs text-sky-800">
 						<span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2.5 py-1 font-medium">
@@ -218,7 +221,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 									const isPicked = picked?.src === r.key && picked.idx === i
 									const isSel = sel?.row === r.key && sel.idx === i
 									return (
-									<span key={i} draggable title={c.tag ? `Tag: ${label(c.tag)} — tap to select, tap again to pick it up for moving` : `Literal text: “${c.text ?? ''}” — tap to edit, move or remove`}
+									<span key={i} draggable title={(c.tag ? `Tag: ${label(c.tag)} — tap to select, tap again to pick it up for moving` : `Literal text: “${c.text ?? ''}” — tap to edit, move or remove`) + (c.optional ? ' Optional group: prints only when its tag has a value.' : '')}
 										onDragStart={() => setDrag({ src: r.key, idx: i, chip: c })}
 										onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(r.key) }} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(r.key, i) }}
 										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } setSel(isSel ? null : { row: r.key, idx: i }) }}
@@ -248,7 +251,11 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 						<label className="flex items-center gap-1">Format<select className={field} value={selChip.fmt || 'text'} onChange={e => patch({ fmt: e.target.value })}>{Object.entries(FORMATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
 						{selChip.fmt === 'num' && <label className="flex items-center gap-1">Digits<Input type="number" min={0} max={6} className="h-8 w-16" value={selChip.pad || 0} onChange={e => patch({ pad: +e.target.value })} /></label>}
 						<label className="flex items-center gap-1" title="Used when this tag is empty. Off by default: an empty tag keeps the file where it is.">If empty use<select className={field} value={selChip.fallback || ''} onChange={e => patch({ fallback: e.target.value })}><option value="">nothing (file stays)</option>{pal.filter(p => p.key !== selChip.tag).map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
-					</>) : (<label className="flex flex-wrap items-center gap-2">Literal text<Input className="h-8 w-40 font-mono" value={selChip.text} onChange={e => patch({ text: e.target.value })} /><span className="text-xs text-slate-500">printed exactly as typed</span></label>)}
+						<label className="flex min-h-9 items-center gap-1.5 sm:min-h-8" title="Consecutive optional chips print only when their tag has a value; an empty tag drops the whole group instead of keeping the file in place."><input type="checkbox" className="size-4 shrink-0" checked={!!selChip.optional} onChange={e => patch({ optional: e.target.checked })} />Optional group</label>
+					</>) : (<>
+						<label className="flex flex-wrap items-center gap-2">Literal text<Input className="h-8 w-40 font-mono" value={selChip.text} onChange={e => patch({ text: e.target.value })} /><span className="text-xs text-slate-500">printed exactly as typed</span></label>
+						<label className="flex min-h-9 items-center gap-1.5 sm:min-h-8" title="With the optional tag next to it: this text prints only when that tag has a value."><input type="checkbox" className="size-4 shrink-0" checked={!!selChip.optional} onChange={e => patch({ optional: e.target.checked })} />Optional group</label>
+					</>)}
 				</div>
 			)}
 

@@ -422,6 +422,13 @@ export function Inspector(p: Props) {
 			Run {info.name.replace(' and ', ' & ')} only
 		</Button>
 	) : null
+	// The selected step's strip above its marked tracks (ADR 0133): marking tracks changes
+	// nothing on disk, so the box says what the step is, how many tracks pass it, and opens
+	// the same details dialog the partial/open steps use.
+	const selStep = stepSel !== null ? a.steps[stepSel] : null
+	const selPass = stepSel !== null ? a.files.filter(f => f.checks[stepSel]).length : 0
+	const selFails = stepSel !== null ? a.files.filter(f => !f.checks[stepSel]) : []
+	const selPlain = selStep?.name === 'Lyrics' ? a.files.filter(f => f.lyrics === 'txt') : []
 	return (
 		<div className="space-y-5 p-6">
 			<div className="min-w-0 space-y-1">
@@ -604,6 +611,30 @@ export function Inspector(p: Props) {
 					<ChevronDown className={`ml-auto size-4 transition ${tracksOpen ? 'rotate-180' : ''}`} />
 				</CollapsibleTrigger>
 				<CollapsibleContent className="px-4 pb-3">
+					{selStep && (
+						<div className="mb-2 space-y-1 rounded-lg bg-white/70 px-3 py-2 text-xs leading-relaxed text-slate-700">
+							<div className="flex flex-wrap items-center gap-2">
+								<span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">Selected step</span>
+								<span className="font-medium text-slate-900">{selStep.name.replace(' and ', ' & ')}</span>
+								<Pill className={selStep.partial ? 'bg-amber-100 text-amber-900' : !selStep.done ? 'bg-slate-200 text-slate-700' : 'bg-emerald-100 text-emerald-800'}>
+									{spinning(selStep.name) ? 'Running' : selStep.partial ? 'Done, but partial' : selStep.done ? 'Done' : 'Open'}
+								</Pill>
+								<span className="tabular-nums text-slate-500">{selPass} of {a.tracks} tracks pass</span>
+								<button type="button" className="ml-auto min-h-8 rounded-full border border-slate-300 bg-white px-3 py-1 font-medium hover:bg-slate-50 sm:min-h-7" onClick={() => setStepInfo(stepSel)}>Details &amp; fix</button>
+								<button type="button" aria-label="Clear step selection" title="Clear selection" className="grid size-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-white hover:text-slate-700" onClick={() => setStep(null)}>✕</button>
+							</div>
+							<p>{STEP_WHAT[selStep.name]}</p>
+							{selStep.name === 'Lyrics' && <p className="text-slate-500">{a.lyrics.synced} synced · {a.lyrics.plain} plain · {a.lyrics.instrumental} instrumental · {a.lyrics.missing} missing</p>}
+							{selStep.note && <p className="text-amber-700">{selStep.note}</p>}
+							{selStep.name === 'Lyrics' && selStep.partial && selPlain.length > 0 && (
+								<p><span className="font-medium text-amber-700">Plain text only:</span> {selPlain.map(f => f.title).slice(0, 4).join(', ')}{selPlain.length > 4 ? ` +${selPlain.length - 4} more` : ''} — amber ✓ below; run Lyrics to look for synced versions.</p>
+							)}
+							{selFails.length > 0 && (
+								<p><span className="font-medium text-rose-600">Still missing:</span> {selFails.map(f => f.title).slice(0, 4).join(', ')}{selFails.length > 4 ? ` +${selFails.length - 4} more` : ''} — marked ✗ below.</p>
+							)}
+							<p className="text-slate-400">Marking tracks only changes this view; nothing is written to the files.</p>
+						</div>
+					)}
 					<ul className="max-h-80 overflow-y-auto">
 						{a.files.map(f => {
 							const [lt, lc, lh] = LY[f.lyrics] || LY.none

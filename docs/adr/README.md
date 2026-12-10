@@ -33,7 +33,7 @@ Every decision that shapes Tagwright is recorded here. Process and rules: [ADR 0
 | [0034](0034-python-formatting-and-linting-with-ruff.md) | Python formatting and linting with ruff | Accepted |
 | [0035](0035-automated-tests-with-pytest.md) | Automated tests with pytest on synthetic albums | Accepted |
 | [0036](0036-standalone-pipeline-package.md) | A standalone pipeline package; the discogs repository is no longer needed | Accepted |
-| [0037](0037-library-watcher-and-layout.md) | The library folder: layout template, watcher, status | Accepted (empty folders found later: 0103) |
+| [0037](0037-library-watcher-and-layout.md) | The library folder: layout template, watcher, status | Accepted (empty folders found later: 0103; optional chip groups: 0134) |
 | [0038](0038-staging-and-library-views.md) | Staging and Library views; one name for each folder | Accepted |
 | [0040](0040-channel-badges.md) | Channel badges (Mono, Stereo, 5.1, 7.1) on tracks | Accepted |
 | [0041](0041-wider-inspector.md) | A wider inspector on wide screens | Accepted |
@@ -178,6 +178,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Identify plan stacks on small screens | 0131 |
 | Tap-to-place in the library layout editor | 0132 |
 | A partial or open pipeline step opens its details and its fix | 0133 |
+| Optional chip groups in the layout template | 0134 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |

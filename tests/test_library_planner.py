@@ -178,6 +178,79 @@ class TestCustomTemplate:
 		p = run({'x.flac': {**tags(ALBUMARTIST=''), 'ARTIST': 'Solo'}}, t)
 		assert str(p.moves[0].dst) == 'Solo/Al/T.flac'
 
+	def test_an_optional_tag_prints_only_with_a_value(self) -> None:
+		t = Template(
+			folders=((Chip('ALBUMARTIST'),),),
+			filename=(
+				Chip('DISCNUMBER', fmt='num', pad=2, optional=True),
+				Chip(text='_', optional=True),
+				Chip('TITLE'),
+			),
+		)
+		assert str(run({'x.flac': tags(DISCNUMBER='')}, t).moves[0].dst) == 'A/T.flac'
+		assert str(run({'x.flac': tags(DISCNUMBER='3')}, t).moves[0].dst) == 'A/03_T.flac'
+
+	def test_an_optional_group_drops_its_literal_text(self) -> None:
+		t = Template(
+			folders=(
+				(Chip('ALBUMARTIST'),),
+				(
+					Chip('DATE', fmt='year', optional=True),
+					Chip(text=' - ', optional=True),
+					Chip('ALBUM'),
+				),
+			),
+			filename=(Chip('TITLE'),),
+		)
+		assert str(run({'x.flac': tags(DATE='')}, t).moves[0].dst) == 'A/Al/T.flac'
+		assert str(run({'x.flac': tags(DATE='2020-05-06')}, t).moves[0].dst) == 'A/2020 - Al/T.flac'
+
+	def test_an_optional_folder_level_is_skipped_when_empty(self) -> None:
+		t = Template(
+			folders=(
+				(Chip('ALBUMARTIST'),),
+				(Chip('DATE', fmt='year', optional=True),),
+				(Chip('ALBUM'),),
+			),
+			filename=(Chip('TITLE'),),
+		)
+		assert str(run({'x.flac': tags(DATE='')}, t).moves[0].dst) == 'A/Al/T.flac'
+		assert str(run({'x.flac': tags(DATE='2020')}, t).moves[0].dst) == 'A/2020/Al/T.flac'
+
+	def test_an_optional_tag_with_a_fallback_uses_it(self) -> None:
+		t = Template(
+			folders=((Chip('ALBUMARTIST', fallback='ARTIST', optional=True),), (Chip('ALBUM'),)),
+			filename=(Chip('TITLE'),),
+		)
+		p = run({'x.flac': {**tags(ALBUMARTIST=''), 'ARTIST': 'Solo'}}, t)
+		assert str(p.moves[0].dst) == 'Solo/Al/T.flac'
+
+	def test_an_optional_int_chip_without_a_number_is_dropped_not_unplaced(self) -> None:
+		t = Template(
+			folders=((Chip('ALBUMARTIST'),),),
+			filename=(Chip('DISCNUMBER', fmt='int', optional=True), Chip(text='-'), Chip('TITLE')),
+		)
+		assert str(run({'x.flac': tags(DISCNUMBER='x')}, t).moves[0].dst) == 'A/-T.flac'
+
+	def test_the_artist_initial_ignores_a_leading_the(self) -> None:
+		t = Template(
+			folders=((Chip('ARTISTINITIAL'),), (Chip('ALBUMARTIST'),), (Chip('ALBUM'),)),
+			filename=(Chip('TITLE'),),
+		)
+		p = run({'x.flac': tags(ALBUMARTIST='The Beatles')}, t)
+		assert str(p.moves[0].dst) == 'B/The_Beatles/Al/T.flac'
+
+	def test_an_optional_round_trips_through_json(self) -> None:
+		t = Template(
+			folders=((Chip('ALBUM', optional=True),),),
+			filename=(Chip('TITLE', optional=True), Chip(text=' (live)', optional=True)),
+			disc_folder=(
+				Chip(text='Disc ', optional=True),
+				Chip('DISCNUMBER', fmt='int', optional=True),
+			),
+		)
+		assert Template.from_dict(json.loads(json.dumps(t.to_dict()))) == t
+
 	def test_int_format_needs_a_number(self) -> None:
 		t = Template(
 			folders=((Chip('ALBUMARTIST'),),),
