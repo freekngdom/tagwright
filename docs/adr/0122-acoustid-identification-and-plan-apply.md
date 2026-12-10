@@ -19,6 +19,10 @@ the pipeline and the library watcher alike, even though fpscan itself reads M4A 
   cannot decode — Opus), asks api.acoustid.org for the recording matches, votes for the
   MusicBrainz release those recordings belong to, and aligns the files to that release's tracks
   by recording ID, then by position when the remainders line up exactly. It writes nothing.
+  When AcoustID has no usable result, a conservative fallback may align a file by an exact
+  normalized title (including stripping one trailing parenthetical annotation) plus duration
+  within five seconds; those matches are labelled `title` in the plan and still require the
+  winning release to contain that recording.
 - **Application is a reviewed plan.** The identify response is a plan: per-file tags (including
   the MusicBrainz IDs in the spellings the MusicBrainz assign already writes) and a target path
   in the bliss layout under the file's current root. `POST /api/plan/apply` is a dry-run unless

@@ -144,6 +144,77 @@ def test_plan_apply_refuses_to_overwrite(
 	assert open_audio(blocker).tags['TITLE'] == ['keep me']
 
 
+def test_title_duration_fallback_when_acoustid_has_no_match(
+	client: TestClient, make_flac: MakeFlac, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monkeypatch.setattr(acoustid, 'fingerprint_of', lambda path: (180, f'AQ-{path.name}', False))
+	monkeypatch.setattr(acoustid, 'lookup', lambda duration, fingerprint: [])
+	monkeypatch.setattr(acoustid.mb_api, 'fetch_release', lambda mbid: _raw_release())
+
+	def fake_search(path: str, **params) -> dict:
+		assert path == '/recording'
+		return {
+			'recordings': [
+				{
+					'id': 'rec-2',
+					'title': 'Two',
+					'length': 180000,
+					'releases': [{'id': 'rel-1'}],
+				}
+			]
+		}
+
+	monkeypatch.setattr(acoustid.mb_api, 'get', fake_search)
+	album = tagwright.ROOT / 'Fallback Album'
+	make_flac(album / 'one.flac', TITLE='Two', ARTIST='junk')
+
+	r = client.post('/api/acoustid/identify', json={'path': str(album)})
+	assert r.status_code == 200, r.text
+	plan = r.json()
+	assert plan['match']['title'] == 1
+	assert plan['files'][0]['method'] == 'title'
+	assert plan['files'][0]['tags']['TITLE'] == ['Two']
+	assert plan['files'][0]['tags']['MUSICBRAINZ_ALBUMID'] == ['rel-1']
+
+
+def test_title_duration_fallback_strips_trailing_parenthetical(
+	client: TestClient, make_flac: MakeFlac, monkeypatch: pytest.MonkeyPatch
+) -> None:
+	monkeypatch.setattr(acoustid, 'fingerprint_of', lambda path: (180, f'AQ-{path.name}', False))
+	monkeypatch.setattr(acoustid, 'lookup', lambda duration, fingerprint: [])
+	monkeypatch.setattr(acoustid.mb_api, 'fetch_release', lambda mbid: _raw_release())
+	queries: list[str] = []
+
+	def fake_search(path: str, **params) -> dict:
+		assert path == '/recording'
+		queries.append(str(params.get('query', '')))
+		if 'Two (Tribute)' in queries[-1]:
+			return {'recordings': []}
+		return {
+			'recordings': [
+				{
+					'id': 'rec-2',
+					'title': 'Two',
+					'length': 180000,
+					'releases': [{'id': 'rel-1'}],
+				}
+			]
+		}
+
+	monkeypatch.setattr(acoustid.mb_api, 'get', fake_search)
+	album = tagwright.ROOT / 'Parenthetical Album'
+	make_flac(album / 'one.flac', TITLE='Two (Tribute)', ARTIST='junk')
+
+	r = client.post('/api/acoustid/identify', json={'path': str(album)})
+	assert r.status_code == 200, r.text
+	assert queries[0].endswith('"Two (Tribute)"')
+	assert queries[1].endswith('"Two"')
+	plan = r.json()
+	assert plan['match']['title'] == 1
+	assert plan['files'][0]['method'] == 'title'
+	assert plan['files'][0]['tags']['TITLE'] == ['Two']
+
+
 def test_organize_scan_flags_misplaced_album(client: TestClient, make_flac: MakeFlac) -> None:
 	album = tagwright.ROOT / 'Some Folder'
 	make_flac(

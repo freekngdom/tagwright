@@ -12,6 +12,7 @@ import datetime
 import hashlib
 import json
 import logging
+import re
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -109,6 +110,92 @@ def lookup(duration: int, fingerprint: str) -> list[dict]:
 	return doc.get('results') or []
 
 
+def _norm_text(value: str) -> str:
+	normalized = ''.join(c if c.isalnum() else ' ' for c in value.casefold())
+	return ' '.join(normalized.split())
+
+
+def _title_variants(title: str) -> list[str]:
+	"""The file title, plus its form with one trailing parenthetical removed.
+
+	Ripper tags often carry annotations such as ``Song (Artist Tribute)`` while MusicBrainz
+	calls the recording simply ``Song``.  The fallback tries the full title first.
+	"""
+	variants = [title.strip()]
+	match = re.match(r'^(.*?)\s*\([^()]*\)\s*$', title.strip())
+	if match and match.group(1).strip():
+		variants.append(match.group(1).strip())
+	return variants
+
+
+def _fallback_matches(path: Path, entry: dict, votes: dict[str, float], duration_hint: int = 0) -> None:
+	"""Conservative MusicBrainz fallback for files AcoustID did not match.
+
+	This is used only when AcoustID returns no usable recordings for a file.  It requires
+	an exact normalized title match and a recording length within five seconds.  Several
+	candidate recordings are acceptable for voting, but the file is later aligned only
+	when the winning release contains one of those exact recording IDs.
+	"""
+	title = ''
+	try:
+		audio = open_audio(path)
+		tags = upper_tags(audio)
+		title = (tags.get('TITLE') or [''])[0].strip()
+	except Exception:
+		pass
+	# Prefer a plausible audio duration; tiny/placeholder lengths fall back to the fingerprint duration.
+	duration = 0
+	try:
+		duration = int(round(float(audio.info.length)))
+	except Exception:
+		pass
+	if not duration or duration < 5:
+		duration = duration_hint
+	if not title or not duration:
+		return
+	try:
+		doc = mb_api.get('/recording', query=f'recording:"{title}"', limit=25)
+	except ApiError:
+		return
+	candidates = [
+		r
+		for r in (doc.get('recordings') or [])
+		if isinstance(r.get('length'), (int, float))
+		and abs(int(round(r['length'] / 1000)) - duration) <= 5
+	]
+	if not candidates:
+		# One retry without a trailing parenthetical annotation, e.g.
+		# "A Body Goes Down (Jeff Buckley Tribute)" -> "A Body Goes Down".
+		for query_title in _title_variants(title)[1:]:
+			try:
+				doc = mb_api.get('/recording', query=f'recording:"{query_title}"', limit=25)
+			except ApiError:
+				return
+			candidates = [
+				r
+				for r in (doc.get('recordings') or [])
+				if isinstance(r.get('length'), (int, float))
+				and abs(int(round(r['length'] / 1000)) - duration) <= 5
+			]
+			if candidates:
+				break
+	accepted_titles = {_norm_text(v) for v in _title_variants(title)}
+	for recording in candidates:
+		if _norm_text(str(recording.get('title') or '')) not in accepted_titles:
+			continue
+		recording_id = recording.get('id')
+		if not recording_id:
+			continue
+		entry['recording'] = recording_id
+		entry['score'] = None
+		entry['method'] = 'title'
+		for release in recording.get('releases') or []:
+			release_id = release.get('id')
+			if release_id:
+				votes[release_id] = votes.get(release_id, 0.0) + 0.5
+		break
+
+
 def _credit(credit: list | None) -> tuple[str, list[str]]:
 	"""(display name, artist ids) from a MusicBrainz or AcoustID artist-credit list."""
 	names: list[str] = []
@@ -185,6 +272,8 @@ def build_plan(album: Path, files: list[Path], base: Path) -> dict:
 				for release in releases:
 					if release.get('id'):
 						votes[release['id']] = votes.get(release['id'], 0) + entry['score']
+		if not entry['recording']:
+			_fallback_matches(path, entry, votes, duration)
 		matched.append(entry)
 	if not votes:
 		raise ApiError(422, f'AcoustID matched no MusicBrainz release for {album.name}')
@@ -207,7 +296,8 @@ def build_plan(album: Path, files: list[Path], base: Path) -> dict:
 		if index in used:
 			continue
 		used.add(index)
-		entry['method'] = 'recording'
+		if entry['method'] != 'title':
+			entry['method'] = 'recording'
 		entry['track'] = index
 	remaining_files = [e for e in matched if e['method'] == 'unmatched']
 	remaining_tracks = [i for i in range(len(tracks)) if i not in used]
@@ -248,7 +338,7 @@ def build_plan(album: Path, files: list[Path], base: Path) -> dict:
 	scores = [e['score'] for e in matched if e['score'] is not None]
 	counts = {
 		method: sum(1 for e in matched if e['method'] == method)
-		for method in ('recording', 'position', 'unmatched')
+		for method in ('recording', 'position', 'title', 'unmatched')
 	}
 	plan = {
 		'kind': 'tagwright-plan',
@@ -261,7 +351,9 @@ def build_plan(album: Path, files: list[Path], base: Path) -> dict:
 			'date': raw.get('date', ''),
 			'releasegroupid': release_group,
 		},
-		'confidence': (counts['recording'] + counts['position']) / len(matched) if matched else 0,
+		'confidence': (counts['recording'] + counts['position'] + counts['title']) / len(matched)
+		if matched
+		else 0,
 		'match': {
 			**counts,
 			'mean_score': round(sum(scores) / len(scores), 4) if scores else None,

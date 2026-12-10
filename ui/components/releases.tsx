@@ -280,6 +280,7 @@ export function IdentifyDialog({ a, onClose, done }: { a: Album | null; onClose:
 									<span className="text-xs text-slate-500">
 										Confidence {Math.round(plan.confidence * 100)}% · {plan.match.recording} by recording
 										{plan.match.position ? ` · ${plan.match.position} by position` : ''}
+										{plan.match.title ? ` · ${plan.match.title} by title+duration` : ''}
 										{plan.match.unmatched ? ` · ${plan.match.unmatched} unmatched` : ''}
 										{plan.match.mean_score !== null ? ` · mean score ${plan.match.mean_score.toFixed(2)}` : ''}
 									</span>
@@ -301,6 +302,7 @@ export function IdentifyDialog({ a, onClose, done }: { a: Album | null; onClose:
 														<td className="whitespace-nowrap px-2 py-1">
 															{f.method === 'recording' ? <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">recording{f.score !== null ? ` ${f.score.toFixed(2)}` : ''}</Badge>
 																: f.method === 'position' ? <Badge className="bg-sky-100 text-sky-800 hover:bg-sky-100">position{f.score !== null ? ` ${f.score.toFixed(2)}` : ''}</Badge>
+																: f.method === 'title' ? <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100">title+duration</Badge>
 																: <Badge variant="secondary">unmatched</Badge>}
 														</td>
 														<td className="px-2 py-1 text-xs">{f.method === 'unmatched' ? '—' : tagText(f.tags)}</td>

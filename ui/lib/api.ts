@@ -75,7 +75,7 @@ export type Tpl = { folders: Chip[][]; disc_folder: Chip[] | null; filename: Chi
 export type IdentifyPlanFile = {
 	path: string
 	relative: string
-	method: 'recording' | 'position' | 'unmatched' | string
+	method: 'recording' | 'position' | 'title' | 'unmatched' | string
 	score: number | null
 	recording: string | null
 	fingerprint?: string
@@ -89,7 +89,7 @@ export type IdentifyPlan = {
 	album: string
 	release: { id: string; title: string; artist: string; date: string; releasegroupid: string }
 	confidence: number
-	match: { recording: number; position: number; unmatched: number; mean_score: number | null }
+	match: { recording: number; position: number; title: number; unmatched: number; mean_score: number | null }
 	files: IdentifyPlanFile[]
 }
 export type PlanApplyResultEntry = {
