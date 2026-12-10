@@ -121,7 +121,18 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 		return () => clearTimeout(id)
 	}, [tpl])
 
+	// No tag twice in the same box (ADR 0137): reuse in another row is fine.
+	const canPlace = (d: Drag, row: string) => {
+		if (!d.chip.tag) return true
+		const inRow = rowOf(tpl, row).findIndex(c => c.tag === d.chip.tag)
+		if (inRow >= 0 && !(d.src === row && d.idx === inRow)) {
+			toast.error(`${label(d.chip.tag)} is already in this row`)
+			return false
+		}
+		return true
+	}
 	const place = (d: Drag, row: string, at: number) => {
+		if (!canPlace(d, row)) return
 		mutate(t => {
 			if (d.src !== 'palette') {
 				const src = rowOf(t, d.src)
@@ -181,6 +192,12 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 			<div>
 				<div className="mb-1 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag once to select, again as optional, again to put back — then tap a row below, or drag)</span></div>
 				<p className="mb-1.5 text-xs leading-relaxed text-slate-500">Dark chips are <span className="font-medium text-slate-700">tags</span> filled from each file. Dashed chips are <span className="font-medium text-slate-700">literal text</span> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get. Mark consecutive chips <span className="font-medium text-slate-700">Optional</span> to make a group that only prints when its tag has a value. A folder level of only optional chips is invalid. Tap a placed chip to toggle it between default and optional; tap × to remove it.</p>
+				{picked && (
+					<p className="mb-1.5 text-xs leading-relaxed text-sky-800">
+						<span className="font-medium">{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}</span>
+						{picked.chip.optional ? ' selected as optional — tap a row to place it' : ' selected — tap a row to place it, tap it again for optional'}
+					</p>
+				)}
 				<div className="flex flex-wrap gap-1.5">
 					{pal.map(p => {
 						const chip: Chip = { tag: p.key, fmt: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 'num' : p.key === 'DATE' || p.key === 'ORIGINALDATE' ? 'year' : 'text', pad: p.key === 'DISCNUMBER' || p.key === 'TRACKNUMBER' ? 2 : 0 }

@@ -181,6 +181,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Optional chip groups in the layout template | 0134 (folder-level skip superseded by 0135) |
 | Tap cycle for placed chips; all-optional folder levels invalid | 0135 (placed-chip cycle superseded by 0136) |
 | Palette tap cycle; placed tap toggles optional | 0136 |
+| No tag twice in the same layout box; small picked-up hint | 0137 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |

@@ -158,8 +158,14 @@ def validate(t: Template) -> tuple[list[str], list[str]]:
 	for name, level in levels:
 		if not level:
 			errors.append(f'{name} is empty')
+		seen_in_row: set[str] = set()
 		for c in level:
 			if c.tag:
+				if (
+					c.tag in seen_in_row
+				):  # reuse across boxes is fine; twice in one box is not (ADR 0137)
+					errors.append(f'{name}: {c.tag} is used twice in this row')
+				seen_in_row.add(c.tag)
 				if c.tag not in PALETTE:
 					errors.append(f'{name}: unknown tag {c.tag}')
 				if c.fallback and c.fallback not in PALETTE:

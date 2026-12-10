@@ -294,6 +294,19 @@ class TestValidate:
 	def test_errors(self, bad: Template) -> None:
 		assert template.validate(bad)[0]
 
+	def test_a_tag_twice_in_one_box_is_an_error_but_reuse_across_boxes_is_fine(self) -> None:
+		duplicated = Template(
+			folders=((Chip('ALBUMARTIST'), Chip('ALBUMARTIST')),),
+			filename=(Chip('TITLE'),),
+		)
+		assert any('twice in this row' in e for e in template.validate(duplicated)[0])
+		reused = Template(
+			folders=((Chip('ALBUMARTIST'),), (Chip('ALBUM'),)),
+			disc_folder=(Chip(text='Disc '), Chip('DISCNUMBER', fmt='int')),
+			filename=(Chip('DISCNUMBER', fmt='num', pad=2), Chip(text='_'), Chip('TITLE')),
+		)
+		assert template.validate(reused)[0] == []
+
 	def test_warnings_for_names_that_can_collide(self) -> None:
 		t = Template(folders=((Chip('ALBUM'),),), filename=(Chip('TITLE'),))
 		warnings = template.validate(t)[1]
