@@ -3,14 +3,17 @@
 The cover fields of the inspector let the owner upload, paste or search two cover sites by hand.
 This module automates the search half: for an album it gathers candidates — Cover Art Archive front
 and back through the album's MusicBrainz release, Discogs release images through its Discogs
-release id, and MusicHoarders/AlbumArtExchange results by artist and title — dedupes them by
+release id, iTunes Search API fronts, Amazon storefront CD fronts, and
+MusicHoarders/AlbumArtExchange results by artist and title — dedupes them by
 content hash, and ranks them by size. Nothing is written: the caller presents the candidates
 (score-sorted), the owner picks one per field, and the existing cover upload/embed path applies it.
 """
 
 import hashlib
 import io
+import json
 import logging
+import re
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -42,6 +45,14 @@ boards = RateLimitedApi(
 MAX_IMAGE_BYTES = 25_000_000
 MIN_COVER_SIDE = 300  # below this a 500px thumbnail is noise, not a cover candidate
 CAA_SIZES = ('1200', '500')
+ITUNES_SIZES = (
+	'1200x1200bb.jpg',
+	'600x600bb.jpg',
+)  # artworkUrl100 suffixes; the CDN caps at 500-2000px
+BROWSER_UA = (
+	'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 '
+	'(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+)
 
 
 def _size_of(data: bytes) -> tuple[int, int]:
@@ -96,6 +107,87 @@ def _caa_candidates(release_id: str, seen: set[str], out: list[dict]) -> None:
 				continue
 			if _candidate('coverartarchive', kind, url, data, seen, out):
 				break
+
+
+def _itunes_candidates(artist: str, album: str, seen: set[str], out: list[dict]) -> None:
+	"""iTunes Search API album fronts: the best title/artist match, at 1200px (600px fallback).
+
+	The API returns artworkUrl100; the same CDN path serves other sizes by rewriting the suffix,
+	and 1200x1200bb is the largest that reliably exists (larger requests return the source size).
+	"""
+	term = urllib.parse.quote(f'{artist} {album}'.strip())
+	url = f'https://itunes.apple.com/search?term={term}&country=US&entity=album&limit=10'
+	try:
+		doc = json.loads(_download(url, 2_000_000).decode('utf-8'))
+	except Exception as e:
+		log.info('iTunes search: %s', e)
+		return
+	results = doc.get('results') or []
+
+	def score(r: dict) -> int:
+		name = (r.get('collectionName') or '').casefold()
+		who = (r.get('artistName') or '').casefold()
+		return (3 if name == album.casefold() else 0) + (2 if who == artist.casefold() else 0)
+
+	results.sort(key=score, reverse=True)
+	for result in results[:2]:
+		base = (result.get('artworkUrl100') or '').rsplit('/', 1)[0]
+		if not base:
+			continue
+		for size in ITUNES_SIZES:
+			img_url = f'{base}/{size}'
+			try:
+				data = _download(img_url)
+			except Exception as e:
+				log.info('iTunes artwork %s: %s', size, e)
+				continue
+			if _candidate('itunes', 'front', img_url, data, seen, out):
+				break
+
+
+_AMAZON_IMG_RE = re.compile(
+	r'https://m\.media-amazon\.com/images/I/[A-Za-z0-9_-]+\._(?:AC_|SX|SY|SL)[^"\']*\.jpg'
+)
+
+
+def _amazon_image_url(url: str) -> str:
+	"""The full-size form of an Amazon image URL: drop the _AC_SX… size modifiers (the _SX1600_ row)."""
+	return re.sub(r'\._(AC_SX\d+_SY\d+_QL\d+|SX\d+|SY\d+|SL\d+)_', '._SX1600_', url)
+
+
+def _amazon_candidates(artist: str, album: str, seen: set[str], out: list[dict]) -> None:
+	"""Amazon storefront CD fronts: the server-rendered search page's product images, largest first.
+
+	Amazon Music's own pages are a JS app with no server-rendered artwork, so the store search
+	(amazon.de, which serves full HTML) is the source; the first result whose image also appears
+	in a srcset at full size wins. Best-effort: a blocked or changed page simply yields nothing.
+	"""
+	query = urllib.parse.quote(f'{artist} "{album}" CD')
+	url = f'https://www.amazon.de/s?k={query}'
+	try:
+		req = urllib.request.Request(
+			url, headers={'User-Agent': BROWSER_UA, 'Accept-Language': 'en-US'}
+		)
+		with urllib.request.urlopen(req, timeout=30) as r:
+			page = r.read(2_000_001).decode('utf-8', 'replace')
+	except Exception as e:
+		log.info('Amazon search: %s', e)
+		return
+	found: list[str] = []
+	for m in _AMAZON_IMG_RE.finditer(page):
+		full = _amazon_image_url(m.group(0))
+		if full not in found:
+			found.append(full)
+	for img_url in found[:4]:
+		try:
+			data = _download(img_url)
+		except Exception as e:
+			log.info('Amazon image: %s', e)
+			continue
+		w, h = _size_of(data)
+		if min(w, h) < MIN_COVER_SIDE:
+			continue
+		_candidate('amazon', 'front', img_url, data, seen, out)
 
 
 def _discogs_candidates(release_id: str, seen: set[str], out: list[dict]) -> None:
@@ -210,6 +302,14 @@ def find_candidates(album: Path, files: list[Path], max_size: int) -> dict:
 		if len(out) > before:
 			sources.append('discogs')
 	if artist and album_name:
+		before = len(out)
+		_itunes_candidates(artist, album_name, seen, out)
+		if len(out) > before:
+			sources.append('itunes')
+		before = len(out)
+		_amazon_candidates(artist, album_name, seen, out)
+		if len(out) > before:
+			sources.append('amazon')
 		before = len(out)
 		_board_candidates(
 			'musichoarders',
