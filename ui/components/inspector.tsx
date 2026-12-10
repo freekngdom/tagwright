@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ChartColumn, Check, ChevronDown, Copy, Ellipsis, Fingerprint, FileText, Loader2, Mic, ClipboardPaste, Pause, Pencil, Play, RefreshCw, Tags, Trash2, OctagonX, TriangleAlert, Upload, Volume2 } from 'lucide-react'
+import { ChartColumn, Check, ChevronDown, Copy, Ellipsis, Fingerprint, FileText, Loader2, Mic, ClipboardPaste, Pause, Pencil, Play, RefreshCw, Sparkles, Tags, Trash2, OctagonX, TriangleAlert, Upload, Volume2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -250,6 +250,7 @@ type Props = {
 	delCover: () => void  // front cover, with confirmation
 	delArtwork: (type: number, index: number) => void
 	putCover: (f: File, type?: number, index?: number) => void
+	applyArtwork: (url: string, kind: string, type?: number, disc?: number) => Promise<void>
 	coverBusy?: boolean  // a cover is being processed (scaled and embedded)
 	coverTick: number
 	coverDisc?: number  // the disc the cover fields show and edit; undefined: all discs (ADR 0098)
@@ -354,6 +355,21 @@ export function Inspector(p: Props) {
 	const box = allDiscs && ((covers.box?.length ?? 0) > 0 || covers.front.length > 1)
 	const boxStandIn = box && !covers.box?.length ? covers.front[0] : undefined  // disc 1's front, what folder.jpg shows
 	const putFront = (f: File, i?: number) => box ? p.putCover(f, BOX_TYPE, i) : p.putCover(f, COVER_TYPE.front, i)
+	const [suggest, setSuggest] = useState<{ kind: CoverKind; busy: boolean; list: any[]; sources: string[] } | null>(null)
+	const findArtwork = async (kind: CoverKind) => {
+		if (suggest?.busy) return
+		setSuggest({ kind, busy: true, list: [], sources: [] })
+		try {
+			const r = await api<{ candidates: any[]; sources: string[] }>('/api/artwork/suggest?path=' + encodeURIComponent(a.path))
+			setSuggest({ kind, busy: false, list: r.candidates ?? [], sources: r.sources ?? [] })
+			if (!r.candidates?.length) toast.info('No artwork suggestions found for this album')
+		} catch (e: any) { setSuggest(null); toast.error(e.message) }
+	}
+	const pickArtwork = async (c: any) => {
+		const type = box && suggest?.kind === 'front' ? BOX_TYPE : COVER_TYPE[suggest?.kind ?? 'front']
+		try { await p.applyArtwork(c.url, c.kind, type, p.coverDisc) } catch { /* the page toasts */ }
+		setSuggest(null)
+	}
 	return (
 		<div className="space-y-5 p-6">
 			<div className="min-w-0 space-y-1">
@@ -408,6 +424,40 @@ export function Inspector(p: Props) {
 				<CoverField kind="media" label="Media" items={covers.media} busy={!!p.coverBusy}
 					put={(f, i) => p.putCover(f, COVER_TYPE.media, i)} remove={i => p.delArtwork(COVER_TYPE.media, i)} askRemove={() => {}} onEnlarge={url => setBig(url)} />
 			</div>
+			<div className="mt-2 flex flex-wrap items-center gap-1.5">
+				{(['front', 'back'] as CoverKind[]).map(kind => (
+					<Button key={kind} size="xs" variant="outline" disabled={suggest?.busy || !!p.coverBusy} onClick={() => void findArtwork(kind)} title={`Find ${kind} cover suggestions from Cover Art Archive, Discogs and the cover boards`}>
+						<Sparkles className="size-3.5" />Find {kind} artwork{suggest?.busy && suggest.kind === kind ? '…' : ''}
+					</Button>
+				))}
+				<span className="text-[11px] text-slate-400">Suggestions only — nothing is embedded until you pick one.</span>
+			</div>
+			{suggest && (
+				<div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2">
+					<div className="mb-1 flex items-center gap-2 text-xs text-slate-500">
+						<span className="font-medium capitalize">{suggest.kind} suggestions</span>
+						{suggest.busy ? <span className="inline-flex items-center gap-1"><Loader2 className="size-3 animate-spin" />Searching sources…</span>
+							: <span>{suggest.list.length} found{suggest.sources.length ? ` · ${suggest.sources.join(', ')}` : ''}</span>}
+						<button type="button" onClick={() => setSuggest(null)} className="ml-auto rounded px-1.5 text-slate-500 hover:bg-white" title="Close suggestions">✕</button>
+					</div>
+					{suggest.busy ? <div className="py-3 text-center text-xs text-slate-400">Asking Cover Art Archive, Discogs and the cover boards…</div>
+						: suggest.list.length ? (
+							<div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+								{suggest.list.map((c: any, i: number) => (
+									<button key={c.sha256 || i} type="button" disabled={!!p.coverBusy} onClick={() => void pickArtwork(c)} title={`Use this ${c.kind} cover (${c.w}×${c.h}) from ${c.source}`}
+										className="group relative overflow-hidden rounded-lg border border-slate-200 bg-white text-left hover:ring-2 hover:ring-slate-800 disabled:opacity-50">
+										{/* eslint-disable-next-line @next/next/no-img-element */}
+										<img src={c.url} alt={`${c.kind} cover from ${c.source}`} loading="lazy" className="aspect-square w-full object-cover" />
+										<span className="block px-1.5 py-1 text-[10px] leading-tight text-slate-600">
+											<span className="block truncate font-medium">{c.source}</span>
+											<span className="tabular-nums">{c.w}×{c.h} · {fmtBytes(c.bytes)}</span>
+										</span>
+									</button>
+								))}
+							</div>
+						) : <div className="py-3 text-center text-xs text-slate-400">No candidates — try the manual board search in the cover menu.</div>}
+				</div>
+			)}
 			<div className="grid grid-cols-2 gap-2 sm:flex">
 				<Button className="min-h-11 flex-1 bg-slate-800 text-white hover:bg-slate-700 lg:min-h-9" onClick={() => p.openEditor('album')}>Tag Editor</Button>
 				<Button className={`min-h-11 flex-1 lg:min-h-9 ${running ? 'border-rose-600 bg-rose-600 text-white disabled:opacity-100' : ''}`} variant="outline" disabled={a.status === 'needs' || job.state === 'running'} onClick={() => p.run()}>{running ? 'Running…' : 'Run fixes'}</Button>

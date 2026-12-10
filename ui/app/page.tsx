@@ -200,6 +200,17 @@ export default function Page() {
 		if (coverDisc !== undefined) q.set('disc', String(coverDisc))
 		return q.toString()
 	}
+	const applyArtwork = async (url: string, kind: string, type?: number, disc?: number) => {
+		// Embed one suggested artwork candidate the owner picked (ADR 0124); busy state like an upload.
+		if (!a || coverBusy) return
+		const path = a.path
+		setCoverBusy(path); setWorking({ path, steps: ['Tags and cover'] })
+		try {
+			await post('/api/artwork/apply', { path, url, kind, type, disc })
+			addLog(['artwork applied from ' + url]); toast.success('Cover updated'); await refreshOne(path); setCoverTick(n => n + 1)
+		} catch (e: any) { toast.error(e.message); throw e }
+		finally { setCoverBusy(null); setWorking(w => (w?.path === path ? null : w)) }
+	}
 	const putCover = async (f: File, type?: number, index?: number) => {
 		if (!a || coverBusy) return
 		const path = a.path
@@ -383,7 +394,7 @@ export default function Page() {
 					</div>
 					<Inspector key={a.path} a={a} job={job} working={working?.path === a.path ? working.steps : undefined} log={log} inLibrary={area === 'library'} refresh={() => refreshOne(a.path)} run={run} move={() => { setCerr(''); setDlg({ kind: 'move' }) }}
 						openEditor={tab => setTagTab(tab)} openAlbum={() => setDlg({ kind: 'album' })} openDiscogs={() => setDlg({ kind: 'discogs' })} openMb={() => setDlg({ kind: 'mb' })}
-						openLyrics={file => setDlg({ kind: 'lyrics', file, path: a.path })} playing={playing} play={play} delCover={() => { setCerr(''); setDlg({ kind: 'cover' }) }} delArtwork={delCover} putCover={putCover} coverBusy={coverBusy === a.path} coverTick={coverTick} coverDisc={coverDisc} setCoverDisc={d => setDiscSel(d === undefined ? null : { path: a.path, disc: d })} />
+						openLyrics={file => setDlg({ kind: 'lyrics', file, path: a.path })} playing={playing} play={play} delCover={() => { setCerr(''); setDlg({ kind: 'cover' }) }} delArtwork={delCover} putCover={putCover} applyArtwork={applyArtwork} coverBusy={coverBusy === a.path} coverTick={coverTick} coverDisc={coverDisc} setCoverDisc={d => setDiscSel(d === undefined ? null : { path: a.path, disc: d })} />
 					</>
 				) : <div className="p-6 text-slate-500">Select an album.</div>}
 			</aside>
