@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { LayoutGrid, List, RefreshCw, Search, Settings, Square } from 'lucide-react'
+import { FolderOpen, LayoutGrid, List, RefreshCw, Search, Settings, Square } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -256,7 +256,8 @@ export default function Page() {
 					<img src="/static/icon.svg" alt="" className="size-8 shrink-0" />
 				</div>
 				<div className="relative order-1 flex min-w-0 flex-1 items-center gap-1 max-[1023px]:justify-between min-[1024px]:order-3 min-[1024px]:ml-auto min-[1024px]:flex-none">
-				<button role="switch" aria-checked={area === 'library'} aria-label="Folder: staging or library" onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="flex h-10 shrink-0 items-center gap-0 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium min-[480px]:gap-2">
+				<button role="switch" aria-checked={area === 'library'} aria-label={`Folder: ${area === 'library' ? 'library' : 'staging'}. Tap to switch.`} onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium">
+					<FolderOpen className="size-4 shrink-0 text-slate-500" />
 					<span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${area === 'library' ? 'bg-slate-700' : 'bg-slate-300'}`}>
 						<span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${area === 'library' ? 'left-[1.125rem]' : 'left-0.5'}`} />
 					</span>
