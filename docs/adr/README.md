@@ -187,6 +187,9 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | One separator setting, between values and inside them | 0139 |
 | Text after an optional tag belongs to it; text breaks the chain | 0141 |
 | The layout preview falls back to an example album | 0142 |
+| String naming template as a branch experiment | 0143 (empty-means-chips superseded by 0145) |
+| A toggle between the chip layout and the string template | 0145 |
+| Punctuation-only names survive cleaning | 0144 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |

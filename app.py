@@ -46,6 +46,8 @@ from library.template import (
 	Template,
 	render_level,
 	separator_ok,
+	target_string,
+	validate_string_template,
 )
 from library.template import default as default_template
 from library.template import validate as validate_template
@@ -1314,12 +1316,15 @@ def library_settings() -> LibrarySettings:
 			return default
 
 	separator = cfg.get('separator', '_')
+	ts = cfg.get('template_string', '')
 	return LibrarySettings(
 		apply=bool(cfg.get('apply', True)),
 		cooldown=number('cooldown', 60.0),
 		interval=number('interval', 120.0),
 		sweep_hours=number('sweep_hours', 24.0),
 		separator=separator if separator_ok(separator) else '_',
+		template_string=ts if isinstance(ts, str) and not validate_string_template(ts) else '',
+		template_mode='string' if cfg.get('template_mode') == 'string' else 'chips',
 		template=template,
 	)
 
@@ -1332,12 +1337,11 @@ def file_name(t: Tags, suffix: str = '.flac') -> str | None:
 	needs is empty. The Filenames step and every rename use it, so they agree with the watcher (ADR 0038)."""
 	try:
 		cfg = library_settings()
-		stem = render_level(
-			cfg.template.filename,
-			{k: tag(t, k) for k in INDEXED_TAGS},
-			separator=cfg.separator,
-		)
-	except MissingTag:
+		tags = {k: tag(t, k) for k in INDEXED_TAGS}
+		if cfg.template_mode == 'string' and cfg.template_string:
+			return target_string(cfg.template_string, tags, suffix, cfg.separator).filename
+		stem = render_level(cfg.template.filename, tags, separator=cfg.separator)
+	except MissingTag, ValueError:
 		return None
 	return f'{stem}{suffix}' if stem else None
 
@@ -1350,6 +1354,8 @@ def library_json() -> dict:
 		'interval': cfg.interval,
 		'sweep_hours': cfg.sweep_hours,
 		'separator': cfg.separator,
+		'template_string': cfg.template_string,
+		'template_mode': cfg.template_mode,
 		'template': cfg.template.to_dict(),
 		'default_template': default_template().to_dict(),
 		'palette': [{'key': k, 'label': v} for k, v in PALETTE.items()],
@@ -1376,6 +1382,20 @@ def parse_library(body: dict) -> dict:
 	if not separator_ok(separator):
 		raise HTTPException(400, 'separator must be 1-3 characters without / \\ : * ? " < > |')
 	out['separator'] = separator
+	if 'template_string' in body:
+		ts = body['template_string']
+		if not isinstance(ts, str):
+			raise HTTPException(400, 'the naming template must be text')
+		ts_errors = validate_string_template(ts)
+		if ts_errors:
+			raise HTTPException(400, 'Naming template: ' + '; '.join(ts_errors))
+		out['template_string'] = ts
+	elif old.get('template_string'):
+		out['template_string'] = old['template_string']
+	mode = body.get('template_mode', old.get('template_mode', 'chips'))
+	if mode not in ('chips', 'string'):
+		raise HTTPException(400, 'template_mode must be chips or string')
+	out['template_mode'] = mode
 	if 'template' in body:
 		try:
 			template = Template.from_dict(body['template'])
@@ -1438,8 +1458,17 @@ def preview_library(body: dict) -> dict:
 	except (KeyError, TypeError, ValueError, AttributeError) as e:
 		raise HTTPException(400, 'the template is malformed') from e
 	separator = body.get('separator', '_')
+	ts = body.get('template_string', '')
+	if not isinstance(ts, str):
+		ts = ''
+	ts_errors = validate_string_template(ts)
+	if ts_errors:
+		return {'errors': ts_errors, 'warnings': [], 'album': '', 'album_dir': '', 'files': []}
 	return library.preview(
-		template, body.get('album'), separator if separator_ok(separator) else '_'
+		template,
+		body.get('album'),
+		separator if separator_ok(separator) else '_',
+		ts if body.get('template_mode') == 'string' else '',
 	)
 
 
@@ -1586,9 +1615,12 @@ def move_plan(path: Path) -> tuple[dict, list[lib_planner.Move]]:
 		d = INGEST.joinpath(*album_dir)
 		return d.is_dir() and any(is_disc_dir(x.name) for x in d.iterdir() if x.is_dir())
 
-	plan = lib_planner.plan(items, template, has_disc_dirs, separator=cfg.separator)
+	ts = cfg.template_string if cfg.template_mode == 'string' else ''
+	plan = lib_planner.plan(
+		items, template, has_disc_dirs, separator=cfg.separator, template_string=ts
+	)
 	problems += [f'{p.path.name}: {p.reason}' for p in [*plan.unplaced, *plan.skipped]]
-	depth = len(template.folders)
+	depth = len(plan.moves[0].dst.parts) - 1 if ts and plan.moves else len(template.folders)
 	album_dir = ''
 	for m in plan.moves:
 		album_dir = album_dir or '/'.join(m.dst.parts[:depth])

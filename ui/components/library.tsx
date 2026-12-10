@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { GripVertical, Info, Plus, RotateCw, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -108,20 +108,46 @@ const FORMATS: Record<string, string> = { text: 'Text', num: 'Number, zero-padde
 const clone = (t: Tpl): Tpl => JSON.parse(JSON.stringify(t))
 const rowOf = (t: Tpl, key: string): Chip[] => (key === 'file' ? t.filename : key === 'disc' ? t.disc_folder! : t.folders[+key.slice(1)])
 
+const STRING_TAGS: [string, string][] = [
+	['%albumartist', 'Album artist'], ['%artist', 'Artist'], ['%albumartistsort', 'Sort album artist'],
+	['%artistinitial', 'Artist initial'], ['%album', 'Album'], ['%albumversion', 'Album + version'],
+	['%version', 'Version'], ['%edition', 'Edition'], ['%format', 'Format'], ['%catalog', 'Catalog #'],
+	['%year', 'Year'], ['%originalyear', 'Original year'], ['%disc', 'Disc'], ['%track', 'Track'],
+	['%title', 'Title'], ['%discsubtitle', 'Disc subtitle'],
+]
+
 export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void }) {
 	const tpl: Tpl = lib.template, pal: Pal[] = lib.palette
 	const label = (k?: string) => pal.find(p => p.key === k)?.label || k || ''
 	const [drag, setDrag] = useState<Drag | null>(null), [over, setOver] = useState<string>(''), [sel, setSel] = useState<{ row: string; idx: number } | null>(null)
 	const [picked, setPicked] = useState<Drag | null>(null)
 	const [infoOpen, setInfoOpen] = useState(false)  // the "About tags and rows" popup (info button)
+	const mode: string = lib.template_mode ?? 'chips'
+	const ts: string = lib.template_string ?? ''
+	const setTs = (v: string) => setLib({ ...lib, template_string: v })
+	// Tap a template tag button once to insert it, twice (double-tap) to insert it as an
+	// optional {...} block. The first tap waits briefly so a double-tap does not insert twice.
+	const insertTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+	useEffect(() => () => { Object.values(insertTimers.current).forEach(clearTimeout) }, [])
+	const tapTag = (ph: string) => {
+		const append = (s: string) => setLib((prev: any) => ({ ...prev, template_string: (prev.template_string ?? '') + s }))
+		const pending = insertTimers.current[ph]
+		if (pending) {
+			clearTimeout(pending)
+			delete insertTimers.current[ph]
+			append(`{${ph}}`)
+			return
+		}
+		insertTimers.current[ph] = setTimeout(() => { delete insertTimers.current[ph]; append(ph) }, 300)
+	}
 	const [prev, setPrev] = useState<any>(null)
 	const setTpl = (t: Tpl) => setLib({ ...lib, template: t })
 	const mutate = (fn: (t: Tpl) => void) => { const t = clone(tpl); fn(t); setTpl(t) }
 
 	useEffect(() => {
-		const id = setTimeout(() => { post('/api/library/preview', { template: tpl, separator: lib.separator ?? '_' }).then(setPrev, () => setPrev(null)) }, 400)
+		const id = setTimeout(() => { post('/api/library/preview', { template: tpl, template_string: mode === 'string' ? ts : '', template_mode: mode, separator: lib.separator ?? '_' }).then(setPrev, () => setPrev(null)) }, 400)
 		return () => clearTimeout(id)
-	}, [tpl, lib.separator])  // the separator changes the preview too: re-ask when it changes
+	}, [tpl, lib.separator, ts, mode])  // separator and naming mode change the preview too
 
 	// No tag twice in the same box (ADR 0137): reuse in another row is fine.
 	const canPlace = (d: Drag, row: string) => {
@@ -211,13 +237,33 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 	return (
 		<div className="space-y-4">
 			<div className="grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-3">
-				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm"><input type="checkbox" className="size-4 shrink-0" checked={lib.apply} onChange={e => setLib({ ...lib, apply: e.target.checked })} /> Apply changes</label>
+				<div className="flex min-h-10 items-center gap-2 text-sm">Mode<span role="group" aria-label="Apply changes or dry run" className="ml-auto flex rounded-full border border-slate-300 bg-white p-0.5 sm:ml-0"><button type="button" aria-pressed={!lib.apply} onClick={() => setLib({ ...lib, apply: false })} className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-medium sm:min-h-8 ${!lib.apply ? 'bg-amber-500 text-white' : 'text-amber-700 hover:bg-amber-50'}`}>Dry-run</button><button type="button" aria-pressed={lib.apply} onClick={() => setLib({ ...lib, apply: true })} className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-medium sm:min-h-8 ${lib.apply ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:bg-emerald-50'}`}>Apply changes</button></span></div>
 				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm">Cooldown (s)<Input type="number" min={0} className="ml-auto h-9 w-24 sm:ml-0 sm:h-8 sm:w-20" value={lib.cooldown} onChange={e => setLib({ ...lib, cooldown: e.target.value })} /></label>
 				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm">Check every (s)<Input type="number" min={10} className="ml-auto h-9 w-24 sm:ml-0 sm:h-8 sm:w-20" value={lib.interval} onChange={e => setLib({ ...lib, interval: e.target.value })} /></label>
 				<label className="flex min-h-10 items-center gap-2 whitespace-nowrap text-sm" title="Between side-by-side tag values, and inside a tag value in place of its spaces (default _; a space works too)">Separator<Input type="text" maxLength={3} className="ml-auto h-9 w-16 font-mono sm:ml-0 sm:h-8 sm:w-16" value={lib.separator ?? '_'} onChange={e => setLib({ ...lib, separator: e.target.value })} />{(lib.separator ?? '_') === ' ' && <span className="text-xs text-slate-500">(space)</span>}<span className="font-mono text-xs text-slate-500" title="How two values joined by this separator will look">A{(lib.separator ?? '_') === ' ' ? '␣' : (lib.separator ?? '_')}B</span></label>
 			</div>
-			<p className="-mt-2 text-xs text-slate-500">With Apply off the library only reports what it would move. A file is acted on only after nothing in its folder has changed for the cooldown.</p>
+			<div className="flex min-h-10 items-center gap-2 text-sm">Naming<span role="group" aria-label="Naming style" className="ml-auto flex rounded-full border border-slate-300 bg-white p-0.5 sm:ml-0"><button type="button" aria-pressed={mode === 'chips'} onClick={() => setLib({ ...lib, template_mode: 'chips' })} className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-medium sm:min-h-8 ${mode === 'chips' ? 'bg-sky-600 text-white' : 'text-sky-700 hover:bg-sky-50'}`}>Chips</button><button type="button" aria-pressed={mode === 'string'} onClick={() => setLib({ ...lib, template_mode: 'string' })} className={`min-h-9 rounded-full px-3.5 py-1.5 text-xs font-medium sm:min-h-8 ${mode === 'string' ? 'bg-violet-600 text-white' : 'text-violet-700 hover:bg-violet-50'}`}>Template string</button></span></div>
 
+			{mode === 'string' ? (
+			<div>
+				<div className="mb-1 text-sm font-medium">Naming template <span className="font-normal text-slate-500">(saved alongside the chip layout; switch back anytime)</span></div>
+				<textarea value={ts} onChange={e => setTs(e.target.value)} placeholder="%albumartist/%album{/%disc}/{%track - }%title" rows={3} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} className="min-h-24 w-full rounded-lg border border-input bg-transparent px-3 py-2 font-mono text-base leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-20 sm:text-sm" />
+				<div className="mt-1.5 flex flex-wrap gap-1.5">
+					{STRING_TAGS.map(([ph, label]) => (
+						<button key={ph} type="button" onClick={() => tapTag(ph)} title={`Insert ${ph} (${label}); double-tap to insert it as optional {${ph}}`} className="inline-flex min-h-9 touch-manipulation items-center rounded-full border border-slate-300 bg-white px-3 py-1.5 font-mono text-xs hover:bg-slate-50 sm:min-h-7 sm:py-0.5">{ph}</button>
+					))}
+				</div>
+				<p className="mt-2 text-xs leading-relaxed text-slate-500">
+					Tags are written <span className="font-mono">%likethis</span> (the name ends at the first non-letter). A block in {'{'}braces{'}'} prints only when every tag inside it has a value — for example {'{%track - }'} prints “01 - ” only when there is a track number, and {'{/%disc}'} makes a disc folder only when there is a disc. <span className="font-mono">/</span> separates folders from the file name; empty segments are skipped. %track is zero-padded to two digits. Double-tap a tag button to insert it as an optional block.
+				</p>
+				<div className="mt-2 flex flex-wrap gap-2">
+					<Button size="sm" variant="outline" className="min-h-10 sm:min-h-7" onClick={() => setTs('%albumartist/%albumversion/{Disc %disc/}%disc_%track_%title')}>Bliss-style example</Button>
+					<Button size="sm" variant="outline" className="min-h-10 sm:min-h-7" onClick={() => setTs('%albumartist/%album{/%disc}/{%track - }%title')}>Optional-parts example</Button>
+					<Button size="sm" variant="ghost" className="min-h-10 sm:min-h-7" onClick={() => setTs('')}>Clear template</Button>
+				</div>
+			</div>
+			) : (
+			<>
 			<div>
 				<div className="mb-1 flex flex-wrap items-center gap-1.5 text-sm font-medium">Tags <span className="font-normal text-slate-500">(tap a tag once to select, again as optional, again to put back — then tap a row below, or drag)</span><button type="button" onClick={() => setInfoOpen(true)} aria-label="About tags and rows" title="About tags and rows" className="grid size-8 shrink-0 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Info className="size-4" /></button></div>
 				{picked ? (
@@ -305,6 +351,9 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 						<label className="flex min-h-9 items-center gap-1.5 sm:min-h-8" title="With the optional tag next to it: this text prints only when that tag has a value."><input type="checkbox" className="size-4 shrink-0" checked={!!selChip.optional} onChange={e => patch({ optional: e.target.checked })} />Optional group</label>
 					</>)}
 				</div>
+			)}
+
+			</>
 			)}
 
 			{prev && (

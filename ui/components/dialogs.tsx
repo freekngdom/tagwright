@@ -91,7 +91,7 @@ export function SettingsDialog({ open, onClose, saved }: { open: boolean; onClos
 	}, [open])
 	const save = async () => {
 		try {
-			await post('/api/settings', { ...f, library: { apply: lib.apply, cooldown: +lib.cooldown, interval: +lib.interval, sweep_hours: lib.sweep_hours, separator: lib.separator ?? '_', template: lib.template } })
+			await post('/api/settings', { ...f, library: { apply: lib.apply, cooldown: +lib.cooldown, interval: +lib.interval, sweep_hours: lib.sweep_hours, separator: lib.separator ?? '_', template_string: lib.template_string ?? '', template_mode: lib.template_mode ?? 'chips', template: lib.template } })
 			toast.success('Settings saved'); onClose(); saved()
 		} catch (e: any) { setErr(e.message) }
 	}

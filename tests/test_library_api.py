@@ -41,6 +41,8 @@ def test_settings_carry_the_library_defaults_the_palette_and_the_bliss_template(
 		24,
 	)
 	assert lib['separator'] == '_'
+	assert lib['template_string'] == ''
+	assert lib['template_mode'] == 'chips'
 	assert lib['template'] == lib['default_template'] == default().to_dict()
 	assert {'key': 'ALBUMARTIST', 'label': 'Album artist'} in lib['palette']
 
@@ -88,6 +90,9 @@ def test_other_settings_changes_only_poke_the_watcher(client: TestClient) -> Non
 		({'separator': '/'}, 'separator'),
 		({'separator': ''}, 'separator'),
 		({'separator': 'abcd'}, 'separator'),
+		({'template_string': '%bogus%'}, 'Naming template'),
+		({'template_string': '{%title'}, 'Naming template'),
+		({'template_mode': 'bogus'}, 'template_mode'),
 		({'template': {'folders': [], 'filename': [{'tag': 'TITLE'}]}}, 'Template'),
 		(
 			{'template': {'folders': [[{'tag': 'NOPE'}]], 'filename': [{'tag': 'TITLE'}]}},

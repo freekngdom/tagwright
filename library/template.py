@@ -374,3 +374,129 @@ def target(
 	if not stem or not all(album_dir):
 		raise ValueError('a name is empty after cleaning')
 	return Target(album_dir, disc_dir, f'{stem}{suffix}')
+
+
+# --- the string naming template (branch experiment, ADR 0143) ---
+# %tag% placeholders (short names below, case-insensitive) and {...} blocks that are dropped
+# whole when any placeholder inside them resolves empty; '/' separates path segments.
+STRING_TAG_ALIASES: dict[str, str] = {
+	'albumartist': 'ALBUMARTIST',
+	'artist': 'ARTIST',
+	'albumartistsort': 'ALBUMARTISTSORT',
+	'artistinitial': 'ARTISTINITIAL',
+	'album': 'ALBUM',
+	'version': 'VERSION',
+	'albumversion': 'ALBUM_VERSION',
+	'edition': 'ALBUM_EDITION',
+	'albumedition': 'ALBUM_EDITION',
+	'format': 'ALBUM_FORMAT',
+	'albumformat': 'ALBUM_FORMAT',
+	'catalog': 'CATALOGNUMBER',
+	'catalognumber': 'CATALOGNUMBER',
+	'year': 'DATE',
+	'date': 'DATE',
+	'originalyear': 'ORIGINALDATE',
+	'originaldate': 'ORIGINALDATE',
+	'disc': 'DISCNUMBER',
+	'track': 'TRACKNUMBER',
+	'title': 'TITLE',
+	'discsubtitle': 'DISCSUBTITLE',
+}
+_PLACEHOLDER = re.compile(
+	r'%([A-Za-z]+)'
+)  # %tag with no closing %: the name ends at the first non-letter
+FORBIDDEN_STRING_LITERAL = re.compile(r'[\\:*?"<>|\x00-\x1f]')
+
+
+def validate_string_template(s: str) -> list[str]:
+	"""Errors in a string naming template: unknown or malformed placeholders, unbalanced braces,
+	path-forbidden literal characters. Empty means "use the chip template", so it is valid here."""
+	if not s.strip():
+		return []
+	errors: list[str] = []
+	for m in _PLACEHOLDER.finditer(s):
+		if m.group(1).lower() not in STRING_TAG_ALIASES:
+			errors.append(f'unknown tag %{m.group(1)}%')
+	if '%' in _PLACEHOLDER.sub('', s):
+		errors.append('a % does not form a complete %tag% placeholder')
+	depth = 0
+	for ch in s:
+		if ch == '{':
+			depth += 1
+		elif ch == '}':
+			depth -= 1
+			if depth < 0:
+				errors.append('a } has no matching {')
+				break
+	if depth > 0:
+		errors.append('a { is never closed')
+	literals = _PLACEHOLDER.sub('', s).replace('{', '').replace('}', '').replace('/', '')
+	if FORBIDDEN_STRING_LITERAL.search(literals):
+		errors.append('literal text must not contain \\ : * ? " < > |')
+	return errors
+
+
+def _string_value(key: str, tags: dict[str, str], separator: str) -> str:
+	"""One placeholder's rendered value ('' when the tag is empty or unusable as a number)."""
+	raw = _value(tags, key).strip()
+	if not raw:
+		return ''
+	if key == 'TRACKNUMBER':
+		n = _leading(raw)
+		return str(int(n)).zfill(2) if n else ''
+	if key == 'DISCNUMBER':
+		n = _leading(raw)
+		return str(int(n)) if n else ''
+	if key in ('DATE', 'ORIGINALDATE'):
+		return clean(raw[:4]).replace('_', separator)
+	return clean(raw).replace('_', separator)
+
+
+def render_string_template(s: str, tags: dict[str, str], separator: str = DEFAULT_SEPARATOR) -> str:
+	"""Render a string naming template to a slash-joined path. Raises ValueError on a malformed
+	placeholder (validate_string_template catches those at save time)."""
+
+	def parse(text: str) -> tuple[str, bool]:
+		"""(rendered, any_empty_tag): a {...} block whose inside had an empty tag renders ''."""
+		out: list[str] = []
+		empty = False
+		i = 0
+		while i < len(text):
+			if text[i] == '{':
+				depth, j = 1, i + 1
+				while j < len(text) and depth:
+					depth += (text[j] == '{') - (text[j] == '}')
+					j += 1
+				if depth:
+					raise ValueError('a { is never closed in the naming template')
+				rendered, inner_empty = parse(text[i + 1 : j - 1])
+				out.append('' if inner_empty else rendered)
+				i = j
+			elif text[i] == '%':
+				m = _PLACEHOLDER.match(text, i)
+				if not m or m.group(1).lower() not in STRING_TAG_ALIASES:
+					raise ValueError(f'unknown tag at {text[i:]!r} in the naming template')
+				v = _string_value(STRING_TAG_ALIASES[m.group(1).lower()], tags, separator)
+				if not v:
+					empty = True
+				out.append(v)
+				i = m.end()
+			else:
+				out.append(text[i])
+				i += 1
+		return ''.join(out), empty
+
+	return parse(s)[0]
+
+
+def target_string(
+	s: str, tags: dict[str, str], suffix: str = '.flac', separator: str = DEFAULT_SEPARATOR
+) -> Target:
+	"""A file's place under a string naming template: every rendered segment but the last is a
+	folder, the last is the file name; empty segments are skipped. Raises ValueError when the
+	rendered path is empty."""
+	parts = [p.strip() for p in render_string_template(s, tags, separator).split('/')]
+	parts = [p for p in parts if p]
+	if not parts:
+		raise ValueError('the naming template produced an empty path')
+	return Target(tuple(parts[:-1]), '', f'{parts[-1]}{suffix}')

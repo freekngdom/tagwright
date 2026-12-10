@@ -45,12 +45,14 @@ def run(
 	t: Template | None = None,
 	discs: set[tuple[str, ...]] | None = None,
 	separator: str = '_',
+	template_string: str = '',
 ) -> planner.Plan:
 	return planner.plan(
 		[Item(PurePosixPath(p), x) for p, x in files.items()],
 		t or template.default(),
 		lambda d: d in (discs or set()),
 		separator=separator,
+		template_string=template_string,
 	)
 
 
@@ -74,9 +76,13 @@ class TestRules:
 			'y.flac': 'DISCNUMBER is empty',
 		}
 
-	def test_an_album_name_empty_after_cleaning_becomes_unknown(self) -> None:
+	def test_a_punctuation_only_name_is_kept_not_emptied(self) -> None:
+		# an artist named "!!!" (owner, 2026-12-10): slugify would empty it; clean() keeps it,
+		# while truly forbidden punctuation ("???") still sanitizes away to Unknown
 		p = run({'x.flac': tags(ALBUM='???')})
 		assert [str(m.dst) for m in p.moves] == ['A/Unknown/01_01_T.flac']
+		p2 = run({'x.flac': tags(ALBUMARTIST='!!!')})
+		assert str(p2.moves[0].dst) == '!!!/Al/01_01_T.flac'
 
 	def test_a_later_single_disc_file_joins_an_existing_multi_disc_album(self) -> None:
 		p = run({'x.flac': tags()}, discs={('A', 'Al')})
@@ -267,7 +273,9 @@ class TestCustomTemplate:
 			folders=((Chip('ALBUMARTIST'),),),
 			filename=(Chip('DISCNUMBER', fmt='int', optional=True), Chip(text='-'), Chip('TITLE')),
 		)
-		assert str(run({'x.flac': tags(DISCNUMBER='x')}, t).moves[0].dst) == 'A/T.flac'  # ADR 0141: the "-" travels with Disc
+		assert (
+			str(run({'x.flac': tags(DISCNUMBER='x')}, t).moves[0].dst) == 'A/T.flac'
+		)  # ADR 0141: the "-" travels with Disc
 
 	def test_the_artist_initial_ignores_a_leading_the(self) -> None:
 		t = Template(
@@ -382,6 +390,46 @@ class TestCustomTemplate:
 			folders=((Chip('ALBUMARTIST'),),), filename=(Chip('TRACKNUMBER', fmt='num', pad=2),)
 		)
 		assert str(run({'x.flac': tags(TRACKNUMBER='3/12')}, t).moves[0].dst) == 'A/03.flac'
+
+
+class TestStringTemplate:
+	"""The string naming template trial (ADR 0143): %placeholders%, dropped {...} blocks."""
+
+	S = '%albumartist/%album{/%disc}/{%track - }%title'
+
+	def test_blocks_drop_whole_when_a_tag_inside_is_empty(self) -> None:
+		both = run({'x.flac': tags(DISCNUMBER='2', TRACKNUMBER='3')}, template_string=self.S)
+		assert str(both.moves[0].dst) == 'A/Al/2/03 - T.flac'
+		no_disc = run({'x.flac': tags(DISCNUMBER='', TRACKNUMBER='3')}, template_string=self.S)
+		assert str(no_disc.moves[0].dst) == 'A/Al/03 - T.flac'
+		no_track = run({'x.flac': tags(DISCNUMBER='2', TRACKNUMBER='')}, template_string=self.S)
+		assert str(no_track.moves[0].dst) == 'A/Al/2/T.flac'
+
+	def test_a_block_with_any_empty_tag_drops_even_when_another_resolves(self) -> None:
+		s = '%albumartist/{%originalyear-%year/}%album/%title'
+		p = run({'x.flac': tags(ORIGINALDATE='', DATE='2020')}, template_string=s)
+		assert str(p.moves[0].dst) == 'A/Al/T.flac'
+
+	def test_separator_applies_inside_values(self) -> None:
+		s = '%albumartist/%title'
+		files = {'x.flac': tags(ALBUMARTIST='The Band', TITLE='A Day')}
+		assert str(run(files, template_string=s).moves[0].dst) == 'The_Band/A_Day.flac'
+		assert (
+			str(run(files, template_string=s, separator='-').moves[0].dst) == 'The-Band/A-Day.flac'
+		)
+
+	def test_an_empty_render_is_unplaced(self) -> None:
+		p = run({'x.flac': tags(TITLE='')}, template_string='{%title%}')
+		assert p.moves == []
+		assert p.unplaced
+
+	def test_validation(self) -> None:
+		assert template.validate_string_template('%bogus')
+		assert template.validate_string_template('{%title')
+		assert template.validate_string_template('100%')
+		assert template.validate_string_template('%title') == []
+		assert template.validate_string_template('%albumartist/%album') == []
+		assert template.validate_string_template('') == []
 
 
 class TestValidate:
