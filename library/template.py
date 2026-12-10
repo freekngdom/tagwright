@@ -251,10 +251,12 @@ def render_level(
 ) -> str:
 	"""One path component (or file name stem). Raises MissingTag when a required chip's tag is
 	empty — except in a folder level (folder=True), where an empty tag contributes "Unknown" in
-	place (ADR 0138). An optional run is a fallback chain: it prints up to and including the
-	first tag that resolves, plus literals trailing that tag inside the run, and nothing when no
-	tag in it resolves (a run of literals only always prints). Two tag values rendered side by
-	side with no literal between them are joined with `separator` (ADR 0139)."""
+	place (ADR 0138), and except when a later optional tag in the row resolves: then the empty
+	required chip is treated as optional and skipped (ADR 0140). An optional run is a fallback
+	chain: it prints up to and including the first tag that resolves, plus literals trailing
+	that tag inside the run, and nothing when no tag in it resolves (a run of literals only
+	always prints). Two tag values rendered side by side with no literal between them are
+	joined with `separator` (ADR 0139)."""
 	out: list[str] = []
 	last_tag = False
 
@@ -267,10 +269,23 @@ def render_level(
 		out.append(v)
 		last_tag = is_tag
 
+	values_all = [_formatted(c, tags, separator) for c in level]
+	# later_ok[i]: an optional tag after chip i resolves (so an empty required chip i is skipped)
+	later_ok = [False] * len(level)
+	acc = False
+	for i in range(len(level) - 1, -1, -1):
+		later_ok[i] = acc
+		if level[i].optional and level[i].tag and values_all[i]:
+			acc = True
+	idx = 0
 	for run in _optional_runs(level):
 		if not run[0].optional:
 			c = run[0]
-			v = _formatted(c, tags, separator)
+			v = values_all[idx]
+			skip = not v and later_ok[idx]
+			idx += 1
+			if skip:
+				continue  # treated as optional: a later optional tag in this row has a value
 			if v is None or (folder and not v):
 				if not folder:
 					raise MissingTag(c.tag)
@@ -278,7 +293,8 @@ def render_level(
 				continue
 			emit(v, bool(c.tag))
 			continue
-		values = [_formatted(c, tags, separator) for c in run]
+		values = values_all[idx : idx + len(run)]
+		idx += len(run)
 		winner = next(
 			(i for i, (c, v) in enumerate(zip(run, values, strict=True)) if c.tag and v), None
 		)

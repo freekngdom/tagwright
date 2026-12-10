@@ -277,6 +277,34 @@ class TestCustomTemplate:
 		p = run({'x.flac': tags(ALBUMARTIST='The Beatles')}, t)
 		assert str(p.moves[0].dst) == 'B/The_Beatles/Al/T.flac'
 
+	def test_an_empty_required_tag_before_a_resolving_optional_is_skipped(self) -> None:
+		# ADR 0140: solid Album artist + optional Artist — album artist empty, artist known
+		t = Template(
+			folders=(
+				(Chip('ALBUMARTIST'), Chip('ARTIST', optional=True)),
+				(Chip('ALBUM'),),
+			),
+			filename=(Chip('TITLE'),),
+		)
+		skipped = run({'x.flac': {**tags(ALBUMARTIST=''), 'ARTIST': 'Solo'}}, t)
+		assert str(skipped.moves[0].dst) == 'Solo/Al/T.flac'  # no Unknown_ prefix
+		both = run({'x.flac': tags(ARTIST='X')}, t)
+		assert str(both.moves[0].dst) == 'A_X/Al/T.flac'  # both present: separator joins them
+		neither = run({'x.flac': tags(ALBUMARTIST='', ARTIST='')}, t)
+		assert str(neither.moves[0].dst) == 'Unknown/Al/T.flac'
+
+	def test_an_empty_required_filename_tag_before_an_optional_is_skipped_too(self) -> None:
+		t = Template(
+			folders=((Chip('ALBUMARTIST'),),),
+			filename=(
+				Chip('TRACKNUMBER', fmt='num', pad=2),
+				Chip('DISCNUMBER', fmt='num', pad=2, optional=True),
+				Chip('TITLE'),
+			),
+		)
+		files = {'x.flac': tags(TRACKNUMBER='', DISCNUMBER='2')}
+		assert str(run(files, t).moves[0].dst) == 'A/02_T.flac'
+
 	def test_adjacent_folder_values_are_joined_with_the_separator(self) -> None:
 		t = Template(
 			folders=(
