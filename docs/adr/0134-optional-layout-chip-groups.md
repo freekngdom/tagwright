@@ -6,27 +6,26 @@
 
 ## Context
 
-Strawberry Music Player's organize format marks a block with braces —
-`%albumartist/%album{/%disc}/{%track - }%title.%extension` — and drops the
-whole block when any tag inside it is empty, literal text included
-(`OrganizeFormat::ParseBlock`). Tagwright's chips had no such thing: an
-empty tag makes the file unplaced (0010), so a year prefix or a disc
-segment either always prints or blocks placement. Other good ideas in
-Strawberry's scheme, checked against its source (`kKnownTags`): an artist
-initial (`%artistinitial%`, ignoring a leading "The"), an original-year
-placeholder (Tagwright already has Original year), and sort names.
+Other music organizers mark a block with braces —
+`%albumartist/%album{/%disc}/{%track - }%title.%extension` — and drop the
+whole block when any tag inside it is empty, literal text included.
+Tagwright's chips had no such thing: an empty tag makes the file unplaced
+(0010), so a year prefix or a disc segment either always prints or blocks
+placement. Other good ideas in that scheme: an artist initial (ignoring a
+leading "The"), an original-year placeholder (Tagwright already has
+Original year), and sort names.
 
 ## Decision
 
 - **A chip may be `optional`. Consecutive optional chips form a group** —
-  the chip editor's translation of Strawberry's `{...}` block. A group
+  the chip editor's translation of the `{...}` block. A group
   prints only when every tag chip in it resolves to a value (after its
   fallback, if any); otherwise the whole group, literals included, prints
   nothing. A group with no tag chip always prints, and validation warns
   about it. A required chip next to a group keeps today's rule: empty
   means the file stays unplaced (0010).
 - **A folder level whose tags are all optional and which renders empty is
-  skipped**, like Strawberry skips empty directories. A level with a
+  skipped**, like those organizers skip empty directories. A level with a
   required tag that renders empty still refuses placement. An emptied
   file name still refuses.
 - **Two palette additions** from the research: **Sort album artist**
@@ -34,8 +33,8 @@ placeholder (Tagwright already has Original year), and sort names.
   `ALBUMARTIST` alone (leading "The" ignored, first letter uppercased;
   empty when the tag is missing) — no `ARTIST` fallback, per 0010.
 - **Not adopted**: length/bitrate-style placeholders (a path should not
-  encode codec statistics), Strawberry's compilation rewrite of the album
-  artist (Tagwright requires the tag as its source, 0010), and
+  encode codec statistics), the compilation album-artist rewrite some
+  organizers do (Tagwright requires the tag as its source, 0010), and
   multi-tag fallback chains (the single per-chip fallback covers the
   `$if2` case).
 
