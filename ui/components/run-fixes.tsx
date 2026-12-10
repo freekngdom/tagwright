@@ -30,33 +30,3 @@ export function RunFixesDialog({ album, running, onClose, onCancel, onConfirm }:
 		</Shell>
 	)
 }
-
-export function BatchRunDialog({ albums, running, onClose, onCancel, onConfirm }: {
-	albums: Album[]
-	running: boolean
-	onClose: () => void
-	onCancel: () => void
-	onConfirm: () => void
-}) {
-	if (!albums.length) return null
-	return (
-		<Shell open onClose={onClose} onCancel={onCancel} title="Run fixes on fixed albums?" wide="sm:max-w-[32rem]"
-			save={onConfirm} saveLabel={running ? 'Running…' : 'Run anyway'} saveDisabled={running} danger={running}>
-			<div className="space-y-2 text-sm">
-				<p>
-					{albums.length} selected album{albums.length === 1 ? ' already passes' : 's already pass'} every required pipeline step:
-				</p>
-				<ul className="max-h-48 space-y-1 overflow-y-auto">
-					{albums.map(a => (
-						<li key={a.path} className="truncate font-medium">{title(a)}</li>
-					))}
-				</ul>
-				<p className="text-slate-600">
-					Run fixes on them anyway? This may change nothing, rewrite tags, or fail. Cancel excludes only these
-					fixed albums; unfinished albums in the selection still run.
-				</p>
-				<button type="button" className="sr-only" onClick={onCancel} aria-hidden="true" tabIndex={-1} />
-			</div>
-		</Shell>
-	)
-}
