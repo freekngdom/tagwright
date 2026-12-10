@@ -244,6 +244,7 @@ type Props = {
 	openAlbum: () => void
 	openDiscogs: () => void
 	openMb: () => void
+	openIdentify: () => void
 	openLyrics: (file: string) => void
 	playing: string | null
 	play: (f: TrackFile) => void
@@ -394,6 +395,12 @@ export function Inspector(p: Props) {
 						<button onClick={p.openDiscogs} title="Change the Discogs release" className="mr-1"><Pencil className="size-3" /></button>
 						<IdBadge l="MB" v={a.mbid} q={searchQuery(a)} />
 						<button onClick={p.openMb} title="Choose the MusicBrainz release" className="mr-1"><Pencil className="size-3" /></button>
+						{(!a.discogs || !a.mbid) && (
+							<button onClick={p.openIdentify} title="Identify this album from its audio fingerprints (AcoustID → MusicBrainz)"
+								className="inline-flex h-5 items-center gap-1 rounded-full bg-emerald-100 px-2.5 text-[11px] font-medium text-emerald-900 hover:bg-emerald-200">
+								<Fingerprint className="size-3" />Identify by fingerprint
+							</button>
+						)}
 						{a.dr && <Pill className="bg-emerald-100 text-emerald-800" title="Album dynamic range">DR{a.dr}</Pill>}
 					</div>
 			</div>
@@ -467,8 +474,8 @@ export function Inspector(p: Props) {
 			{a.issues.map(i => (
 				<NoteBox key={i.text} tone={i.level === 'error' ? 'error' : i.level === 'info' ? 'info' : 'warn'} label={i.level === 'error' ? 'Problem' : i.level === 'info' ? 'Note' : 'Warning'}
 					action={i.action && (
-						<Button size="xs" variant="outline" onClick={() => ({ search: p.openDiscogs, album: () => p.openEditor('album'), tracks: () => p.openEditor('tracks'), cover: () => void findArtwork('front') } as Record<string, () => void>)[i.action!]()}>
-							{{ search: 'Search', album: 'Tag Editor', tracks: 'Tag Editor', cover: 'Fix' }[i.action]}
+						<Button size="xs" variant="outline" onClick={() => ({ search: p.openDiscogs, identify: p.openIdentify, album: () => p.openEditor('album'), tracks: () => p.openEditor('tracks'), cover: () => void findArtwork('front') } as Record<string, () => void>)[i.action!]()}>
+							{{ search: 'Search', identify: 'Identify', album: 'Tag Editor', tracks: 'Tag Editor', cover: 'Fix' }[i.action]}
 						</Button>
 					)}>
 					{i.text}

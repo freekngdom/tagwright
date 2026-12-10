@@ -525,7 +525,7 @@ def album_issues(out: dict, tags: list, small_cover: bool) -> list[dict]:
 	if not out['discogs']:
 		issues.append(
 			{
-				'text': 'Add a Discogs release ID before running fixes.',
+				'text': 'Add a Discogs release ID before running fixes — or identify the album by its audio fingerprint.',
 				'action': 'search',
 				'level': 'error',
 			}

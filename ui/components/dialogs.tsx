@@ -196,10 +196,10 @@ export function LyricsEdit({ target, onClose, done }: { target: { path: string; 
 
 const KTRACK: [string, string, string][] = [['disc', 'Disc', 'w-14'], ['track', 'Track', 'w-14'], ['title', 'Title', 'min-w-40'], ['artist', 'Artist', 'min-w-32'], ['subtitle', 'Disc subtitle', 'min-w-28']]
 
-export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, openDiscogs, openMb }: {
+export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, openDiscogs, openMb, openIdentify }: {
 	a: Album | null; tab: string; reload: number; onClose: () => void; done: (path: string) => void
 	begin: (path: string, steps: string[]) => () => void  // marks pipeline steps as working while the save runs; returns the end call
-	openLyrics: (path: string, file: string) => void; openDiscogs: () => void; openMb: () => void
+	openLyrics: (path: string, file: string) => void; openDiscogs: () => void; openMb: () => void; openIdentify?: () => void
 }) {
 	const [d, setD] = useState<any>(null), [fields, setFields] = useState<Record<string, string>>({}), [tracks, setTracks] = useState<any[]>([]), [t, setT] = useState('album'), [err, setErr] = useState('')
 	const [mbSort, setMbSort] = useState('')  // the MusicBrainz sort name of the album artist (ADR 0112)
@@ -308,6 +308,15 @@ export function TagEditor({ a, tab, reload, onClose, done, begin, openLyrics, op
 								</div>
 							</Field>
 						</div>
+						{openIdentify && !d.discogs_id && !mbid && (
+							<p className="text-sm text-slate-600">
+								No release IDs yet?{' '}
+								<button type="button" className="font-medium text-sky-700 underline" onClick={openIdentify}>
+									Identify by fingerprint
+								</button>{' '}
+								instead of searching by the current tags.
+							</p>
+						)}
 					</div>
 				)}
 				{t === 'tracks' && <TrackTable rows={tracks} setRows={setTracks} openLyrics={file => openLyrics(a.path, file)} />}

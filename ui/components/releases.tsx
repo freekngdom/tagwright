@@ -1,12 +1,12 @@
 'use client'
 
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Fingerprint, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Album, api, channelLabel, mmss, post } from '@/lib/api'
+import { Album, IdentifyPlan, PlanApplyResult, api, channelLabel, mmss, post } from '@/lib/api'
 import { ChannelBadge, CopyBtn } from '@/components/inspector'
 import { Shell } from '@/components/dialogs'
 import { DividerGap, SubtitleDivider } from '@/components/subtitle-divider'
@@ -205,7 +205,130 @@ function TitlesHint({ on }: { on: boolean }) {
 	)
 }
 
-export function DiscogsDialog({ a, onClose, done }: { a: Album | null; onClose: () => void; done: (path: string) => void }) {
+function tagText(tags: Record<string, string[]>): string {
+	return Object.entries(tags).filter(([, v]) => v.length).map(([k, v]) => `${k}: ${v.join(', ')}`).join(' · ')
+}
+
+export function IdentifyDialog({ a, onClose, done }: { a: Album | null; onClose: () => void; done: (path: string) => void }) {
+	const [plan, setPlan] = useState<IdentifyPlan | null>(null)
+	const [preview, setPreview] = useState<PlanApplyResult | null>(null)
+	const [busy, setBusy] = useState(false)
+	const [applying, setApplying] = useState(false)
+	const [what, setWhat] = useState('')
+	const [err, setErr] = useState('')
+	useEffect(() => { setPlan(null); setPreview(null); setErr(''); setBusy(false); setApplying(false) }, [a?.path])
+	if (!a) return null
+	const kept = plan ? plan.files.filter(f => f.method !== 'unmatched' && Object.keys(f.tags).length) : []
+	const skipped = plan ? plan.files.length - kept.length : 0
+	const moves = kept.filter(f => f.target !== f.relative)
+
+	async function identify() {
+		setBusy(true); setApplying(false); setWhat('Fingerprinting the audio with AcoustID…'); setErr(''); setPreview(null)
+		try {
+			const p = await post<IdentifyPlan>('/api/acoustid/identify', { path: a!.path })
+			setPlan(p)
+			try {
+				const dry = await post<PlanApplyResult>('/api/plan/apply', { plan: p, apply: false })
+				setPreview(dry)
+			} catch (e: any) { setPreview(null); setErr(e.message) }
+		} catch (e: any) { setPlan(null); setErr(e.message) }
+		setBusy(false)
+	}
+
+	async function apply() {
+		if (!plan) return
+		setBusy(true); setApplying(true); setWhat('Writing the identified tags…'); setErr('')
+		try {
+			const r = await post<PlanApplyResult>('/api/plan/apply', { plan, apply: true })
+			setPreview(r)
+			if (r.failures) {
+				setErr(`${r.failures} file${r.failures === 1 ? '' : 's'} failed — see the results below.`)
+			} else {
+				toast.success('Album identified and organized')
+				setBusy(false); setApplying(false); onClose(); done(a!.path)
+				return
+			}
+		} catch (e: any) { setErr(e.message) }
+		setBusy(false); setApplying(false)
+	}
+
+	return (
+		<Shell open onClose={onClose} wide="sm:max-w-[64rem]" title="Identify by audio fingerprint (AcoustID)" err={err}
+			save={apply} saveLabel={applying ? 'Applying…' : plan ? `Apply plan (${kept.length} of ${plan.files.length})` : 'Apply'}
+			saveDisabled={!plan || !kept.length || busy || applying} danger={applying}>
+			<div className="space-y-3 text-sm">
+				<p className="text-slate-600">
+					Fingerprints the audio, asks AcoustID which MusicBrainz release it matches, and shows the complete
+					tag-and-move plan before anything is written. Review every file, then apply.
+				</p>
+				<div>
+					<Button type="button" size="sm" className="bg-slate-800 text-white hover:bg-slate-700" disabled={busy} onClick={() => void identify()}>
+						{busy && !applying ? <RefreshCw className="size-3.5 animate-spin" /> : <Fingerprint className="size-3.5" />}
+						{plan ? 'Re-run identification' : 'Identify by fingerprint'}
+					</Button>
+				</div>
+				<div className="relative min-h-32">
+					{busy && <Busy text={what} />}
+					<div className={busy ? 'pointer-events-none opacity-50' : ''}>
+						{plan ? (
+							<>
+								<div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+									<span className="font-medium">{plan.release.artist} — {plan.release.title}</span>
+									<span className="text-xs text-slate-500">
+										{[plan.release.date, plan.release.id ? `MBID ${plan.release.id}` : ''].filter(Boolean).join(' · ')}
+									</span>
+									<span className="text-xs text-slate-500">
+										Confidence {Math.round(plan.confidence * 100)}% · {plan.match.recording} by recording
+										{plan.match.position ? ` · ${plan.match.position} by position` : ''}
+										{plan.match.unmatched ? ` · ${plan.match.unmatched} unmatched` : ''}
+										{plan.match.mean_score !== null ? ` · mean score ${plan.match.mean_score.toFixed(2)}` : ''}
+									</span>
+								</div>
+								{skipped > 0 && <p className="mb-2 text-xs text-amber-700">{skipped} file{skipped === 1 ? ' is' : 's are'} unmatched and will be left untouched.</p>}
+								{moves.length > 0 && <p className="mb-2 text-xs text-slate-500">{moves.length} file{moves.length === 1 ? '' : 's'} will move into the organized layout.</p>}
+								<div className="max-h-[50vh] overflow-y-auto rounded-lg border">
+									<table className="w-full text-sm">
+										<thead className="sticky top-0 bg-white text-left text-xs text-slate-500">
+											<tr><th className="px-2 py-1">File</th><th className="px-2 py-1">Match</th><th className="px-2 py-1">Tags to write</th><th className="px-2 py-1">Move to</th></tr>
+										</thead>
+										<tbody>
+											{plan.files.map((f, i) => {
+												const dry = preview?.results?.[i]
+												const failed = dry?.result === 'FAIL'
+												return (
+													<tr key={f.path + i} className={`border-t align-top ${f.method === 'unmatched' ? 'text-slate-400' : ''} ${failed ? 'bg-rose-50' : ''}`}>
+														<td className="max-w-56 break-all px-2 py-1 font-mono text-xs">{f.relative}{failed && dry?.error ? <span className="mt-0.5 block font-sans text-rose-700">{dry.error}</span> : null}</td>
+														<td className="whitespace-nowrap px-2 py-1">
+															{f.method === 'recording' ? <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">recording{f.score !== null ? ` ${f.score.toFixed(2)}` : ''}</Badge>
+																: f.method === 'position' ? <Badge className="bg-sky-100 text-sky-800 hover:bg-sky-100">position{f.score !== null ? ` ${f.score.toFixed(2)}` : ''}</Badge>
+																: <Badge variant="secondary">unmatched</Badge>}
+														</td>
+														<td className="px-2 py-1 text-xs">{f.method === 'unmatched' ? '—' : tagText(f.tags)}</td>
+														<td className="max-w-56 break-all px-2 py-1 font-mono text-xs">{f.method === 'unmatched' ? 'stays' : f.target === f.relative ? 'stays' : f.target}</td>
+													</tr>
+												)
+											})}
+										</tbody>
+									</table>
+								</div>
+								{preview && !applying && <p className="mt-2 text-xs text-slate-500">Dry-run: {preview.failures ? `${preview.failures} problem${preview.failures === 1 ? '' : 's'}` : 'no problems'} — applying writes only the matched files above.</p>}
+								{preview?.results?.some(r => r.result === 'FAIL') && (
+									<ul className="mt-2 space-y-0.5 text-xs text-rose-600">
+										{preview.results.filter(r => r.result === 'FAIL').map((r, i) => <li key={i} className="break-all">{r.path}: {r.error}</li>)}
+									</ul>
+								)}
+							</>
+						) : (
+							<p className="py-6 text-center text-slate-500">No identification yet. Run it to fingerprint the audio and match a MusicBrainz release.</p>
+						)}
+					</div>
+				</div>
+			</div>
+		</Shell>
+	)
+}
+
+export function DiscogsDialog({ a, onClose, done, openIdentify }: { a: Album | null; onClose: () => void; done: (path: string) => void; openIdentify?: () => void }) {
 	const [q, setQ] = useState(''), [rows, setRows] = useState<any[] | null>(null), [sort, setSort] = useState<Sort>({ key: '', dir: 1 })
 	const [rel, setRel] = useState<any>(null), [rid, setRid] = useState(''), [files, setFiles] = useState<any[]>([]), [busy, setBusy] = useState(false), [applying, setApplying] = useState(false), [what, setWhat] = useState(''), [err, setErr] = useState(''), [titles, setTitles] = useState(true), [ovr, setOvr] = useState<Record<string, Ovr>>({})
 	const token = useRef<object>({})
@@ -260,6 +383,12 @@ export function DiscogsDialog({ a, onClose, done }: { a: Album | null; onClose: 
 				<Button size="sm" className="bg-slate-800 text-white hover:bg-slate-700" type="submit" disabled={busy}>{busy && <RefreshCw className="size-3.5 animate-spin" />}Search Discogs</Button>
 			</form>
 			<AlbumFacts a={a} id="Discogs ID" />
+			{openIdentify && (
+				<div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-600">
+					<span>Tags too unreliable to search by?</span>
+					<Button type="button" size="xs" variant="outline" onClick={openIdentify}><Fingerprint className="size-3.5" />Identify by fingerprint</Button>
+				</div>
+			)}
 			<div className="relative min-h-48">
 			{busy && <Busy text={what} />}
 			<div className={`mt-4 max-h-[60vh] overflow-y-auto ${busy ? 'pointer-events-none opacity-50' : ''}`}>
@@ -292,7 +421,7 @@ function AlbumFacts({ a, id }: { a: Album; id: 'Discogs ID' | 'MusicBrainz ID' }
 // ---- MusicBrainz release search ----
 const L = ({ kind, id, text }: { kind: string; id: string; text: string }) => <a className="text-sky-700 underline" href={`https://musicbrainz.org/${kind}/${id}`} target="_blank" rel="noopener">{text}</a>
 
-export function MbDialog({ a, onClose, done }: { a: Album | null; onClose: () => void; done: (path: string) => void }) {
+export function MbDialog({ a, onClose, done, openIdentify }: { a: Album | null; onClose: () => void; done: (path: string) => void; openIdentify?: () => void }) {
 	const [q, setQ] = useState(''), [rows, setRows] = useState<any[] | null>(null), [sort, setSort] = useState<Sort>({ key: '', dir: 1 })
 	const [rel, setRel] = useState<any>(null), [busy, setBusy] = useState(false), [applying, setApplying] = useState(false), [what, setWhat] = useState(''), [err, setErr] = useState(''), [files, setFiles] = useState<any[]>([]), [titles, setTitles] = useState(false), [ovr, setOvr] = useState<Record<string, Ovr>>({})
 	useEffect(() => {
@@ -332,6 +461,12 @@ export function MbDialog({ a, onClose, done }: { a: Album | null; onClose: () =>
 				<Button size="sm" className="bg-slate-800 text-white hover:bg-slate-700" type="submit" disabled={busy}>{busy && <RefreshCw className="size-3.5 animate-spin" />}Search MusicBrainz</Button>
 			</form>
 			<AlbumFacts a={a} id="MusicBrainz ID" />
+			{openIdentify && (
+				<div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-2 py-1.5 text-xs text-slate-600">
+					<span>Tags too unreliable to search by?</span>
+					<Button type="button" size="xs" variant="outline" onClick={openIdentify}><Fingerprint className="size-3.5" />Identify by fingerprint</Button>
+				</div>
+			)}
 			<div className="relative min-h-48">
 			{busy && <Busy text={what} />}
 			<div className={`mt-4 max-h-[60vh] overflow-y-auto ${busy ? 'pointer-events-none opacity-50' : ''}`}>

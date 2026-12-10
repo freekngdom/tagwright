@@ -40,7 +40,9 @@ the pipeline and the library watcher alike, even though fpscan itself reads M4A 
 
 - An album with no Discogs release can now be identified and organized headlessly (the weekly
   job that drives this API), with the same review-before-write discipline as the tag editor —
-  stronger, in that the plan is a document that can be inspected and journalled.
+  stronger, in that the plan is a document that can be inspected and journalled. The inspector
+  offers the same path in the UI ("Identify by fingerprint"), and the Discogs/MusicBrainz
+  dialogs link to it for albums whose tags cannot be searched by (ADR 0128).
 - The Discogs pipeline's own steps still write immediately on *Run fixes*; the plan/apply path
   is the supervised route, the UI_run remains the interactive one.
 - fpscan still does not decode Opus; those files identify through fpcalc, whose fingerprints

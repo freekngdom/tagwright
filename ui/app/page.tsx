@@ -11,7 +11,7 @@ import { AlbumList, type TableSort, tableCompare } from '@/components/album-list
 import { AlbumEdit, CleanupDialog, CoverDelete, JobRunning, LyricsEdit, SettingsDialog, Shell, TagEditor } from '@/components/dialogs'
 import { CopyBtn, CoverImg, IdBadge, Inspector } from '@/components/inspector'
 import { LibraryDialog, LibraryIndicator, useLibrary } from '@/components/library'
-import { DiscogsDialog, MbDialog } from '@/components/releases'
+import { DiscogsDialog, IdentifyDialog, MbDialog } from '@/components/releases'
 import { Album, Job, LogLine, MovePreview, STATUS, TrackFile, api, post, title } from '@/lib/api'
 
 const player = typeof Audio !== 'undefined' ? new Audio() : (null as unknown as HTMLAudioElement)
@@ -393,7 +393,7 @@ export default function Page() {
 						<span className="min-w-0 flex-1 truncate text-sm font-medium">{title(a)}</span>
 					</div>
 					<Inspector key={a.path} a={a} job={job} working={working?.path === a.path ? working.steps : undefined} log={log} inLibrary={area === 'library'} refresh={() => refreshOne(a.path)} run={run} move={() => { setCerr(''); setDlg({ kind: 'move' }) }}
-						openEditor={tab => setTagTab(tab)} openAlbum={() => setDlg({ kind: 'album' })} openDiscogs={() => setDlg({ kind: 'discogs' })} openMb={() => setDlg({ kind: 'mb' })}
+						openEditor={tab => setTagTab(tab)} openAlbum={() => setDlg({ kind: 'album' })} openDiscogs={() => setDlg({ kind: 'discogs' })} openMb={() => setDlg({ kind: 'mb' })} openIdentify={() => setDlg({ kind: 'identify' })}
 						openLyrics={file => setDlg({ kind: 'lyrics', file, path: a.path })} playing={playing} play={play} delCover={() => { setCerr(''); setDlg({ kind: 'cover' }) }} delArtwork={delCover} putCover={putCover} applyArtwork={applyArtwork} coverBusy={coverBusy === a.path} coverTick={coverTick} coverDisc={coverDisc} setCoverDisc={d => setDiscSel(d === undefined ? null : { path: a.path, disc: d })} />
 					</>
 				) : <div className="p-6 text-slate-500">Select an album.</div>}
@@ -403,7 +403,7 @@ export default function Page() {
 			<CoverDelete open={dk === 'cover'} onClose={() => setDlg(null)} onOk={() => delCover()} err={cerr} disc={coverDisc} />
 			<AlbumEdit a={dk === 'album' ? a : null} onClose={() => setDlg(null)} done={done} />
 			<TagEditor a={tagTab ? a : null} tab={tagTab || 'album'} reload={kreload} onClose={() => setTagTab(null)} done={done} begin={(path, steps) => { setWorking({ path, steps }); return () => setWorking(w => (w?.path === path ? null : w)) }}
-				openLyrics={(path, file) => setDlg({ kind: 'lyrics', path, file })} openDiscogs={() => setDlg({ kind: 'discogs' })} openMb={() => setDlg({ kind: 'mb' })} />
+				openLyrics={(path, file) => setDlg({ kind: 'lyrics', path, file })} openDiscogs={() => setDlg({ kind: 'discogs' })} openMb={() => setDlg({ kind: 'mb' })} openIdentify={() => setDlg({ kind: 'identify' })} />
 			<LyricsEdit target={dk === 'lyrics' && dlg?.path ? { path: dlg.path, file: dlg.file! } : null} onClose={() => setDlg(null)} done={refreshOne} />
 			<Shell open={dk === 'move'} onClose={() => setDlg(null)} title="Move to the library?" wide="sm:max-w-[40rem]" err={cerr} save={move} saveLabel={moving ? 'Moving…' : 'Move'} saveDisabled={!mv?.can_move || moving} danger={moving}>
 				{!mv ? <p className="text-sm text-slate-500">Checking…</p> : (
@@ -426,8 +426,9 @@ export default function Page() {
 					</div>
 				)}
 			</Shell>
-			<DiscogsDialog a={dk === 'discogs' ? a : null} onClose={() => setDlg(null)} done={done} />
-			<MbDialog a={dk === 'mb' ? a : null} onClose={() => setDlg(null)} done={done} />
+			<DiscogsDialog a={dk === 'discogs' ? a : null} onClose={() => setDlg(null)} done={done} openIdentify={() => setDlg({ kind: 'identify' })} />
+			<MbDialog a={dk === 'mb' ? a : null} onClose={() => setDlg(null)} done={done} openIdentify={() => setDlg({ kind: 'identify' })} />
+			<IdentifyDialog a={dk === 'identify' ? a : null} onClose={() => setDlg(null)} done={done} />
 			<LibraryDialog open={dk === 'library'} onClose={() => setDlg(null)} st={lib.st} reload={lib.reload} />
 			<SettingsDialog open={dk === 'settings'} onClose={() => setDlg(null)} saved={async () => { setSelected(null); try { const r = await api('/api/settings'); libPath.current = r.output; offerDelete.current = !!r.delete_after_move } catch {} load('') }} />
 			<CleanupDialog path={dk === 'cleanup' ? dlg?.path ?? null : null} onClose={() => setDlg(null)} done={() => void load()} />
