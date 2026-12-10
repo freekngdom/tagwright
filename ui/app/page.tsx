@@ -250,12 +250,12 @@ export default function Page() {
 	return (
 		<JobRunning.Provider value={job.state === 'running'}>
 		<div className="flex h-screen flex-col overflow-hidden bg-[#f1f4f9] text-[14px] text-slate-900">
-			<header className="flex min-h-14 w-full flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-200 bg-[#e9edf3] px-2 py-1.5 sm:px-4">
+			<header className="flex min-h-14 w-full flex-wrap items-center gap-x-1 gap-y-1 border-b border-slate-200 bg-[#e9edf3] px-2 py-1.5 sm:px-4 max-[1023px]:justify-between">
 				<div className="order-3 hidden items-center gap-2 font-serif text-xl font-semibold tracking-tight min-[1024px]:order-1 min-[1800px]:flex">
 					{/* eslint-disable-next-line @next/next/no-img-element */}
 					<img src="/static/icon.svg" alt="" className="size-8 shrink-0" />
 				</div>
-				<div className="relative order-1 flex min-w-0 flex-1 items-center gap-1 min-[1024px]:order-3 min-[1024px]:ml-auto min-[1024px]:flex-none">
+				<div className="relative order-1 flex min-w-0 flex-1 items-center gap-1 max-[1023px]:justify-between min-[1024px]:order-3 min-[1024px]:ml-auto min-[1024px]:flex-none">
 				<button role="switch" aria-checked={area === 'library'} aria-label="Folder: staging or library" onClick={() => switchArea(area === 'library' ? 'staging' : 'library')} title={area === 'library' ? 'Showing the library; click for the staging folder' : 'Showing the staging folder; click for the library'} className="flex h-10 shrink-0 items-center gap-0 rounded-full border border-slate-300 bg-white px-3 text-[13px] font-medium min-[480px]:gap-2">
 					<span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${area === 'library' ? 'bg-slate-700' : 'bg-slate-300'}`}>
 						<span className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-all ${area === 'library' ? 'left-[1.125rem]' : 'left-0.5'}`} />
