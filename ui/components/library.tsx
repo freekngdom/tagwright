@@ -311,24 +311,24 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 						<DialogDescription>How the layout editor’s chips work.</DialogDescription>
 					</DialogHeader>
 					<div className="space-y-3 text-sm leading-relaxed text-slate-700">
-						<div className="rounded-lg bg-sky-50 p-3 text-sky-950">
-							<p className="mb-1 text-xs font-medium uppercase tracking-wider text-sky-700">Current selection</p>
-							{picked ? (
-								<p><span className="font-medium">{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}</span>
-									{picked.chip.optional
-										? ' is picked up as optional (softer, dotted outline) — tap a row box to place it there, or tap it again to put it back.'
-										: ' is picked up — tap a row box to place it there, tap it again to pick it up as optional, or a third time to put it back.'}
-								</p>
-							) : sel && selChip ? (
-								<p><span className="font-medium">{chipText(selChip)}</span>
-									{` in ${rows.find(r => r.key === sel.row)?.name ?? sel.row} — ${selChip.optional ? 'optional: it prints only with its group, as a fallback chain (first value wins).' : 'default: it always prints; in a folder level an empty value becomes “Unknown”.'} Tap the chip to toggle it between default and optional; its controls are in the panel below the rows.`}
-								</p>
-							) : (
-								<p>Nothing is selected right now. Tap a palette tag above to pick it up, or tap a placed chip to select it — this section then describes that chip.</p>
-							)}
-						</div>
+						{(picked || (sel && selChip)) && (
+							<div className="rounded-lg bg-sky-50 p-3 text-sky-950">
+								<p className="mb-1 text-xs font-medium uppercase tracking-wider text-sky-700">Current selection</p>
+								{picked ? (
+									<p><span className="font-medium">{label(picked.chip.tag) || `“${picked.chip.text ?? ''}”`}</span>
+										{picked.chip.optional
+											? ' is picked up as optional (softer, dotted outline) — tap a row box to place it there, or tap it again to put it back.'
+											: ' is picked up — tap a row box to place it there, tap it again to pick it up as optional, or a third time to put it back.'}
+									</p>
+								) : sel && selChip ? (
+									<p><span className="font-medium">{chipText(selChip)}</span>
+										{` in ${rows.find(r => r.key === sel.row)?.name ?? sel.row} — ${selChip.optional ? 'optional: it prints only with its group, as a fallback chain (first value wins).' : 'default: it always prints; in a folder level an empty value becomes “Unknown”.'} Tap the chip to toggle it between default and optional; its controls are in the panel below the rows.`}
+									</p>
+								) : null}
+							</div>
+						)}
 						<p>Dark chips are <strong>tags</strong> filled from each file. Dashed chips are <strong>literal text</strong> printed exactly as typed — for example “Disc ” before the disc number in the disc folder, which only multi-disc albums get.</p>
-						<p>Mark consecutive chips <strong>Optional</strong> to make a group that only prints when its tag has a value: related tags side by side (Album artist, Artist) fall back to the first that has a value, never both. An empty folder level becomes “Unknown”, and a solid tag before an optional one is skipped when empty and the optional has a value.</p>
+						<p>Mark consecutive chips <strong>Optional</strong> to make a group that only prints when its tag has a value: related tags side by side (Album artist, Artist) fall back to the first that has a value, never both. Text right after an optional tag belongs to that optional, and optional tags separated by text each print on their own. An empty folder level becomes “Unknown”, and a solid tag before an optional one is skipped when empty and the optional has a value.</p>
 						<p>The separator joins side-by-side values and replaces the spaces inside a tag value.</p>
 						<p>Tap a placed chip to toggle it between default and optional; tap × to remove it. The same tag cannot appear twice in one row, but may be reused in another row.</p>
 					</div>

@@ -236,14 +236,34 @@ def _formatted(c: Chip, tags: dict[str, str], separator: str = DEFAULT_SEPARATOR
 
 
 def _optional_runs(level: Level) -> list[list[Chip]]:
-	"""The level split at its optional groups: each maximal run of consecutive optional chips."""
+	"""The level split at its optional runs: an optional chip starts a run, and the run absorbs
+	following optional chips and literal text (text after an optional belongs to it, ADR 0141).
+	Every other chip is a run of one."""
 	runs: list[list[Chip]] = []
-	for c in level:
-		if c.optional and runs and runs[-1] and runs[-1][-1].optional:
-			runs[-1].append(c)
+	i = 0
+	while i < len(level):
+		if level[i].optional:
+			run = [level[i]]
+			i += 1
+			while i < len(level) and (level[i].optional or not level[i].tag):
+				run.append(level[i])
+				i += 1
+			runs.append(run)
 		else:
-			runs.append([c])
+			runs.append([level[i]])
+			i += 1
 	return runs
+
+
+def _unit_trailing_literal(unit: list[tuple[Chip, str | None]]) -> bool:
+	"""Whether a literal follows the unit's tag — text between two optional tags (ADR 0141)."""
+	seen_tag = False
+	for c, _v in unit:
+		if c.tag:
+			seen_tag = True
+		elif seen_tag:
+			return True
+	return False
 
 
 def render_level(
@@ -252,11 +272,12 @@ def render_level(
 	"""One path component (or file name stem). Raises MissingTag when a required chip's tag is
 	empty — except in a folder level (folder=True), where an empty tag contributes "Unknown" in
 	place (ADR 0138), and except when a later optional tag in the row resolves: then the empty
-	required chip is treated as optional and skipped (ADR 0140). An optional run is a fallback
-	chain: it prints up to and including the first tag that resolves, plus literals trailing
-	that tag inside the run, and nothing when no tag in it resolves (a run of literals only
-	always prints). Two tag values rendered side by side with no literal between them are
-	joined with `separator` (ADR 0139)."""
+	required chip is treated as optional and skipped (ADR 0140). An optional run is units of a
+	tag plus following text, each printing only when its tag resolves; units whose tags stand
+	side by side with no text between them chain as fallbacks (first resolving unit wins), text
+	between them breaks the chain (ADR 0141), and a run of literals only always prints. Two tag
+	values rendered side by side with no literal between them are joined with `separator`
+	(ADR 0139)."""
 	out: list[str] = []
 	last_tag = False
 
@@ -295,20 +316,33 @@ def render_level(
 			continue
 		values = values_all[idx : idx + len(run)]
 		idx += len(run)
-		winner = next(
-			(i for i, (c, v) in enumerate(zip(run, values, strict=True)) if c.tag and v), None
-		)
-		if winner is None:
-			if not any(c.tag for c in run):
-				for c, v in zip(run, values, strict=True):
-					emit(v, bool(c.tag))
-			continue
-		for c, v in zip(run[: winner + 1], values[: winner + 1], strict=True):
-			emit(v, bool(c.tag))
-		for c, v in zip(run[winner + 1 :], values[winner + 1 :], strict=True):
-			if c.tag:
-				break
-			emit(v, False)
+		# units: a tag plus the literals following it (leading literals attach to the first unit)
+		units: list[list[tuple[Chip, str | None]]] = []
+		cur: list[tuple[Chip, str | None]] = []
+		for c, v in zip(run, values, strict=True):
+			if c.tag and any(cc.tag for cc, _v in cur):
+				units.append(cur)
+				cur = []
+			cur.append((c, v))
+		if cur:
+			units.append(cur)
+		# chain groups: consecutive units stay chained while the previous unit has no trailing
+		# literal — text between two optional tags breaks the chain (ADR 0141)
+		groups: list[list[list[tuple[Chip, str | None]]]] = []
+		for unit in units:
+			if groups and not _unit_trailing_literal(groups[-1][-1]):
+				groups[-1].append(unit)
+			else:
+				groups.append([unit])
+		for group in groups:
+			winner = next((u for u in group if any(c.tag and v for c, v in u)), None)
+			if winner is None:
+				if len(units) == 1 and not any(c.tag for c, _v in units[0]):
+					for c, v in units[0]:
+						emit(v, bool(c.tag))
+				continue
+			for c, v in winner:
+				emit(v, bool(c.tag))
 	return ''.join(out)
 
 

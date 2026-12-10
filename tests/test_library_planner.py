@@ -267,7 +267,7 @@ class TestCustomTemplate:
 			folders=((Chip('ALBUMARTIST'),),),
 			filename=(Chip('DISCNUMBER', fmt='int', optional=True), Chip(text='-'), Chip('TITLE')),
 		)
-		assert str(run({'x.flac': tags(DISCNUMBER='x')}, t).moves[0].dst) == 'A/-T.flac'
+		assert str(run({'x.flac': tags(DISCNUMBER='x')}, t).moves[0].dst) == 'A/T.flac'  # ADR 0141: the "-" travels with Disc
 
 	def test_the_artist_initial_ignores_a_leading_the(self) -> None:
 		t = Template(
@@ -304,6 +304,40 @@ class TestCustomTemplate:
 		)
 		files = {'x.flac': tags(TRACKNUMBER='', DISCNUMBER='2')}
 		assert str(run(files, t).moves[0].dst) == 'A/02_T.flac'
+
+	def test_text_after_an_optional_belongs_to_it_and_breaks_the_chain(self) -> None:
+		# ADR 0141: the "_" after Disc drops with Disc; Disc and Track, separated by text,
+		# are independent optionals (no fallback chain between them)
+		t = Template(
+			folders=((Chip('ALBUMARTIST'),),),
+			filename=(
+				Chip('DISCNUMBER', fmt='num', pad=2, optional=True),
+				Chip(text='_'),
+				Chip('TRACKNUMBER', fmt='num', pad=2, optional=True),
+				Chip(text='_'),
+				Chip('TITLE'),
+			),
+		)
+		both = run({'x.flac': tags(DISCNUMBER='1', TRACKNUMBER='2')}, t)
+		assert str(both.moves[0].dst) == 'A/01_02_T.flac'
+		no_disc = run({'x.flac': tags(DISCNUMBER='', TRACKNUMBER='2')}, t)
+		assert str(no_disc.moves[0].dst) == 'A/02_T.flac'
+		no_track = run({'x.flac': tags(DISCNUMBER='1', TRACKNUMBER='')}, t)
+		assert str(no_track.moves[0].dst) == 'A/01_T.flac'
+		neither = run({'x.flac': tags(DISCNUMBER='', TRACKNUMBER='')}, t)
+		assert str(neither.moves[0].dst) == 'A/T.flac'
+
+	def test_adjacent_optionals_without_text_still_chain(self) -> None:
+		t = Template(
+			folders=((Chip('ALBUMARTIST'),),),
+			filename=(
+				Chip('DISCNUMBER', fmt='num', pad=2, optional=True),
+				Chip('TRACKNUMBER', fmt='num', pad=2, optional=True),
+				Chip('TITLE'),
+			),
+		)
+		files = {'x.flac': tags(DISCNUMBER='1', TRACKNUMBER='2')}
+		assert str(run(files, t).moves[0].dst) == 'A/01_T.flac'  # disc wins, track chained away
 
 	def test_adjacent_folder_values_are_joined_with_the_separator(self) -> None:
 		t = Template(

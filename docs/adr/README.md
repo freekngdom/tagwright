@@ -182,9 +182,10 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | Tap cycle for placed chips; all-optional folder levels invalid | 0135 (placed-chip cycle superseded by 0136; invalid level superseded by 0138) |
 | Palette tap cycle; placed tap toggles optional | 0136 |
 | No tag twice in the same layout box; small picked-up hint | 0137 |
-| Optional side-by-side tags are a fallback chain; empty folder level is Unknown | 0138 (empty required before optional: 0140) |
+| Optional side-by-side tags are a fallback chain; empty folder level is Unknown | 0138 (empty required before optional: 0140; chaining scope: 0141) |
 | An empty required tag before a resolving optional tag is treated as optional | 0140 |
 | One separator setting, between values and inside them | 0139 |
+| Text after an optional tag belongs to it; text breaks the chain | 0141 |
 | iTunes + Amazon artwork sources | 0127 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
