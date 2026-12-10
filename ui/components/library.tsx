@@ -178,6 +178,32 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 		const base = c.tag ? label(c.tag) + (c.fmt && c.fmt !== 'text' ? ` · ${c.fmt === 'num' ? `#${c.pad || ''}` : c.fmt}` : '') + (c.fallback ? ` / ${label(c.fallback)}` : '') : `“${c.text}”`
 		return base + (c.optional ? ' · optional' : '')
 	}
+	// The last tag of a multi-unit fallback chain (adjacent optionals with no text between
+	// them, ADR 0141): it carries the solid outline as the chain's terminus; earlier members
+	// of the chain stay dotted. Text between optionals breaks the chain, so units separated
+	// by text are each a chain of one and stay dotted.
+	const chainLast = (chips: Chip[]) => {
+		const last = new Set<number>()
+		let i = 0
+		while (i < chips.length) {
+			if (!chips[i].optional) { i++; continue }
+			const units: { tag: number; trailing: boolean }[] = []
+			let cur = -1, trailing = false
+			while (i < chips.length && (chips[i].optional || !chips[i].tag)) {
+				if (chips[i].tag) { if (cur >= 0) units.push({ tag: cur, trailing }); cur = i; trailing = false }
+				else if (cur >= 0) trailing = true
+				i++
+			}
+			if (cur >= 0) units.push({ tag: cur, trailing })
+			let group: typeof units = []
+			for (const u of units) {
+				if (group.length && group[group.length - 1].trailing) { if (group.length > 1) last.add(group[group.length - 1].tag); group = [] }
+				group.push(u)
+			}
+			if (group.length > 1) last.add(group[group.length - 1].tag)
+		}
+		return last
+	}
 	const selChip = sel ? rowOf(tpl, sel.row)?.[sel.idx] : undefined
 	const patch = (p: Partial<Chip>) => sel && mutate(t => { Object.assign(rowOf(t, sel.row)[sel.idx], p) })
 	const field = 'h-8 rounded-md border border-slate-300 bg-white px-2 text-sm'
@@ -202,7 +228,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 				) : sel && selChip ? (
 					<p className="mb-1.5 text-xs leading-relaxed text-sky-800">
 						<span className="font-medium">{chipText(selChip)}</span>
-						{` selected in ${rows.find(r => r.key === sel.row)?.name ?? sel.row} — ${selChip.optional ? 'optional' : 'default'} · tap the chip to toggle optional`}
+						{` selected in ${rows.find(r => r.key === sel.row)?.name ?? sel.row} · tap the chip to toggle optional`}
 					</p>
 				) : null}
 				<div className="flex flex-wrap gap-1.5">
@@ -226,6 +252,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 			<div className="space-y-2">
 				{rows.map(r => {
 					const chips = rowOf(tpl, r.key)
+					const lasts = chainLast(chips)
 					return (
 						<div key={r.key} className="flex flex-wrap items-center gap-2 max-sm:gap-y-1">
 							<div className="flex items-center gap-1 text-xs font-medium text-slate-600 max-sm:basis-full max-sm:text-sm sm:w-44 sm:shrink-0">{r.name}
@@ -246,7 +273,7 @@ export function LibraryTab({ lib, setLib }: { lib: any; setLib: (l: any) => void
 										onDragStart={() => setDrag({ src: r.key, idx: i, chip: c })}
 										onDragOver={e => { e.preventDefault(); e.stopPropagation(); setOver(r.key) }} onDrop={e => { e.preventDefault(); e.stopPropagation(); drop(r.key, i) }}
 										onClick={e => { e.stopPropagation(); if (picked && !isPicked) { place(picked, r.key, i); setPicked(null); return } if (isPicked) { setPicked(null); return } mutate(t => { rowOf(t, r.key)[i].optional = !c.optional }); setSel({ row: r.key, idx: i }) }}
-										className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:min-h-7 sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${c.optional ? 'opacity-80 outline-2 outline-dotted outline-sky-500' : ''} ${isPicked ? 'ring-2 ring-sky-400 ring-offset-1' : ''} ${isSel ? 'ring-2 ring-sky-400' : ''}`}>
+										className={`inline-flex min-h-9 cursor-grab items-center gap-1 rounded-full px-2.5 py-1 text-xs sm:min-h-7 sm:py-0.5 ${c.tag ? 'bg-slate-800 text-white' : 'border border-dashed border-slate-400 bg-white'} ${c.optional ? (lasts.has(i) ? 'opacity-80 outline-2 outline-solid outline-sky-600' : 'opacity-80 outline-2 outline-dotted outline-sky-500') : ''} ${isPicked ? 'ring-2 ring-inset ring-sky-400' : ''} ${isSel ? 'ring-2 ring-inset ring-sky-400' : ''}`}>
 										{chipText(c)}
 										<button title="Remove" onClick={e => { e.stopPropagation(); mutate(t => { rowOf(t, r.key).splice(i, 1) }); setSel(null); setPicked(null) }} className="grid size-6 place-items-center rounded-full opacity-60 hover:opacity-100 sm:size-auto sm:place-items-stretch"><X className="size-3.5 sm:size-3" /></button>
 									</span>
