@@ -45,7 +45,7 @@ from library.template import validate as validate_template
 from library.watcher import Library
 from library.watcher import Settings as LibrarySettings
 from pipeline import acoustid as acoustid_api
-from pipeline import artwork, layout, logconfig, lrclib
+from pipeline import artwork, artwork_search, layout, logconfig, lrclib
 from pipeline import discogs as discogs_api
 from pipeline import musicbrainz as mb_api
 from pipeline.audio import Audio, Cover, is_audio, open_audio
@@ -899,6 +899,55 @@ def rebuild_library_art(album: Path) -> None:
 	"""After an artwork edit on a library album, make its cover files match the embedded art (ADR 0098)."""
 	if album.is_relative_to(INGEST):
 		artwork.rebuild(album)
+
+
+@app.get('/api/artwork/suggest')
+def artwork_suggest(path: str) -> dict:
+	"""Cover candidates from every source the album's tags can reach, score-ranked (ADR 0124).
+	Downloads happen to measure and dedupe; nothing is embedded until the owner picks one."""
+	album = safe(path)
+	files = flacs(album)
+	if not files:
+		raise HTTPException(422, f'no audio files in {album.name}')
+	try:
+		return artwork_search.find_candidates(album, files, MAX_COVER)
+	except ApiError as e:
+		raise HTTPException(e.status, e.message) from e
+	except StepError as e:
+		raise HTTPException(502, str(e)) from e
+
+
+@app.post('/api/artwork/apply')
+async def artwork_apply(body: dict) -> dict:
+	"""Embed one suggested candidate the owner picked ({path, url, kind?, type?, disc?}); the usual cover
+	write path applies it, so library sidecars rebuild too (ADR 0124)."""
+	if job['state'] == 'running':
+		raise HTTPException(409, 'a job is running')
+	album = safe(str(body.get('path', '')))
+	url = str(body.get('url', ''))
+	if not url:
+		raise HTTPException(400, 'url is required')
+	kind = str(body.get('kind') or 'front')
+	type_ = body.get('type')
+	disc = body.get('disc')
+	try:
+		pic = artwork_search.fetch_candidate(url, kind, MAX_COVER)
+	except (ApiError, ValueError, OSError) as e:
+		raise HTTPException(502, f'could not fetch that artwork: {e}') from e
+	if not type_:
+		type_ = artwork.FRONT if str(kind) == 'front' else artwork.BACK
+	type_ = int(type_)
+	if type_ == artwork.FRONT and not disc:
+		embed_cover(album, pic)
+	else:
+		if type_ != artwork.FRONT:
+			pic.type = type_
+		pics = [] if type_ == artwork.FRONT else artwork.read(album, disc).get(type_, [])
+		pics.append(pic)
+		artwork.write(album, type_, pics, disc)
+	rebuild_library_art(album)
+	log.info('artwork applied from %s: %s', url, album.name)
+	return fresh_summary(album)
 
 
 @app.put('/api/cover')

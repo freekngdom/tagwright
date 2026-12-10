@@ -169,6 +169,7 @@ Kept for the reasoning behind earlier decisions. Do not follow them; the ADR nam
 | fingerprint length | 0025 |
 | AcoustID identification, plan/apply, organize scan, M4A/Opus/Ogg seam | 0122 |
 | mobile layout (inspector overlay, flexible header) | 0123 |
+| artwork acquisition (suggest candidates, owner picks) | 0124 |
 | parallel tag writes by pipeline scripts (lost tags), step order and concurrency in `nzbfix` | 0032, 0033 |
 | dynamic-range tag names | 0005, 0027 |
 | ReplayGain skip | 0028 |

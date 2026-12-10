@@ -1,0 +1,250 @@
+"""Artwork acquisition: find cover candidates from several sources (ADR 0124).
+
+The cover fields of the inspector let the owner upload, paste or search two cover sites by hand.
+This module automates the search half: for an album it gathers candidates — Cover Art Archive front
+and back through the album's MusicBrainz release, Discogs release images through its Discogs
+release id, and MusicHoarders/AlbumArtExchange results by artist and title — dedupes them by
+content hash, and ranks them by size. Nothing is written: the caller presents the candidates
+(score-sorted), the owner picks one per field, and the existing cover upload/embed path applies it.
+"""
+
+import hashlib
+import io
+import logging
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+from PIL import Image, UnidentifiedImageError
+
+from pipeline import discogs as discogs_api
+from pipeline import musicbrainz as mb_api
+from pipeline.artwork import picture as make_picture
+from pipeline.http import ApiError, RateLimitedApi
+from pipeline.tagio import tag, upper_tags
+
+log = logging.getLogger(__name__)
+
+USER_AGENT = mb_api.USER_AGENT
+
+# Cover-board searches (the two sites the cover field's manual search already links to).
+boards = RateLimitedApi(
+	name='Cover boards',
+	base='',
+	headers=lambda: {'User-Agent': USER_AGENT},
+	interval=1.1,
+	retries=2,
+	backoff=5.0,
+	retry_codes=(429, 503),
+	retry_network=True,
+)
+
+MAX_IMAGE_BYTES = 25_000_000
+MIN_COVER_SIDE = 300  # below this a 500px thumbnail is noise, not a cover candidate
+CAA_SIZES = ('1200', '500')
+
+
+def _size_of(data: bytes) -> tuple[int, int]:
+	try:
+		with Image.open(io.BytesIO(data)) as im:
+			return im.width, im.height
+	except (OSError, UnidentifiedImageError, ValueError):
+		return 0, 0
+
+
+def _candidate(
+	source: str, kind: str, url: str, data: bytes, seen: set[str], out: list[dict]
+) -> dict | None:
+	digest = hashlib.sha256(data).hexdigest()
+	if digest in seen:
+		return None
+	seen.add(digest)
+	w, h = _size_of(data)
+	if not w or not h:
+		return None
+	cand = {
+		'source': source,
+		'kind': kind,
+		'url': url,
+		'sha256': digest,
+		'w': w,
+		'h': h,
+		'bytes': len(data),
+		'score': round(min(w, h) / 1000.0, 3),
+	}
+	out.append(cand)
+	return cand
+
+
+def _download(url: str, limit: int = MAX_IMAGE_BYTES) -> bytes:
+	req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+	with urllib.request.urlopen(req, timeout=30) as r:
+		return r.read(limit + 1)
+
+
+def _caa_candidates(release_id: str, seen: set[str], out: list[dict]) -> None:
+	"""Cover Art Archive front/back for a MusicBrainz release: the 1200px image, falling back to 500px."""
+	if not release_id:
+		return
+	for kind in ('front', 'back'):
+		for size in CAA_SIZES:
+			url = f'https://coverartarchive.org/release/{release_id}/{kind}-{size}'
+			try:
+				data = _download(url)
+			except Exception as e:
+				log.info('Cover Art Archive %s %s: %s', kind, size, e)
+				continue
+			if _candidate('coverartarchive', kind, url, data, seen, out):
+				break
+
+
+def _discogs_candidates(release_id: str, seen: set[str], out: list[dict]) -> None:
+	"""Discogs release images (primary = front, secondary = back/media), largest first."""
+	if not release_id:
+		return
+	try:
+		doc = discogs_api.get(f'/releases/{release_id}')
+	except ApiError as e:
+		log.info('Discogs release %s for artwork: %s', release_id, e.message)
+		return
+	images = sorted(
+		doc.get('images') or [],
+		key=lambda im: (im.get('width') or 0) * (im.get('height') or 0),
+		reverse=True,
+	)
+	counts: dict[str, int] = {}
+	for image in images:
+		kind = 'front' if image.get('type') == 'primary' else 'back'
+		counts[image.get('type', '')] = counts.get(image.get('type', ''), 0) + 1
+		if counts[image.get('type', '')] > 2:
+			continue
+		url = image.get('uri') or image.get('resource_url') or ''
+		if not url:
+			continue
+		try:
+			data = discogs_api.image(url)
+		except ApiError as e:
+			log.info('Discogs image for artwork: %s', e.message)
+			continue
+		_candidate('discogs', kind, url, data, seen, out)
+
+
+def _board_candidates(
+	name: str,
+	query_url: str,
+	artist: str,
+	album: str,
+	extract: object,
+	seen: set[str],
+	out: list[dict],
+) -> None:
+	"""One cover-board search: fetch the search page, extract image URLs, download the first few."""
+	params = urllib.parse.urlencode(
+		{'artist': artist, 'album': album}
+		if name == 'musichoarders'
+		else {
+			'q': f'{artist} {album}'.strip(),
+			'fltr': 'ALL',
+			'sort': 'SCORE',
+			'status': '',
+			'size': 'any',
+		}
+	)
+	url = query_url + ('?' + params)
+	try:
+		page = boards.get_bytes(url, 2_000_000).decode('utf-8', 'replace')
+	except (ApiError, UnicodeDecodeError) as e:
+		log.info('Cover board %s: %s', name, e)
+		return
+	try:
+		urls = extract(page)  # type: ignore[operator]
+	except Exception as e:
+		log.info('Cover board %s parse: %s', name, e)
+		return
+	for img_url in urls[:4]:
+		try:
+			data = _download(img_url)
+		except Exception as e:
+			log.info('Cover board image %s: %s', name, e)
+			continue
+		w, h = _size_of(data)
+		if min(w, h) < MIN_COVER_SIDE:
+			continue
+		_candidate(name, 'front', img_url, data, seen, out)
+
+
+def _musichoarders_urls(page: str) -> list[str]:
+	import re
+
+	return re.findall(r'(?:src|data-src)="([^"]+\.(?:jpg|jpeg|png)[^"]*)"', page, re.I)
+
+
+def _albumart_urls(page: str) -> list[str]:
+	import re
+
+	return re.findall(r'(?:src|data-src)="([^"]+\.(?:jpg|jpeg|png)[^"]*)"', page, re.I)
+
+
+def find_candidates(album: Path, files: list[Path], max_size: int) -> dict:
+	"""Ranked artwork candidates for one album, from every source the album's tags can reach.
+
+	Returns {candidates: [...], sources: [...]}; a candidate carries its source, kind (front/back),
+	URL and pixel size. The bytes stay server-side until the owner picks (see fetch_candidate).
+	"""
+	first_tags = upper_tags(_open_first(files))
+	artist = tag(first_tags, 'ALBUMARTIST', 'ARTIST')
+	album_name = tag(first_tags, 'ALBUM')
+	mbid = tag(first_tags, 'MUSICBRAINZ_ALBUMID', 'MUSICBRAINZ ALBUM ID').strip()
+	discogs_id = tag(first_tags, 'DISCOGS_RELEASE_ID').strip()
+	seen: set[str] = set()
+	out: list[dict] = []
+	sources: list[str] = []
+	if mbid:
+		before = len(out)
+		_caa_candidates(mbid, seen, out)
+		if len(out) > before:
+			sources.append('coverartarchive')
+	if discogs_id:
+		before = len(out)
+		_discogs_candidates(discogs_id, seen, out)
+		if len(out) > before:
+			sources.append('discogs')
+	if artist and album_name:
+		before = len(out)
+		_board_candidates(
+			'musichoarders',
+			'https://covers.musichoarders.xyz/',
+			artist,
+			album_name,
+			_musichoarders_urls,
+			seen,
+			out,
+		)
+		if len(out) > before:
+			sources.append('musichoarders')
+		before = len(out)
+		_board_candidates(
+			'albumartexchange',
+			'https://albumartexchange.com/covers',
+			artist,
+			album_name,
+			_albumart_urls,
+			seen,
+			out,
+		)
+		if len(out) > before:
+			sources.append('albumartexchange')
+	out.sort(key=lambda c: (c['score'], c['w'] * c['h']), reverse=True)
+	return {'candidates': out, 'sources': sources, 'max_size': max_size}
+
+
+def fetch_candidate(url: str, kind: str, max_size: int):
+	"""Download one candidate URL and build its picture (front type 3, back type 4)."""
+	data = _download(url)
+	return make_picture(data, 3 if kind == 'front' else 4, max_size)
+
+
+def _open_first(files: list[Path]):
+	from pipeline.audio import open_audio
+
+	return open_audio(files[0]) if files else None
